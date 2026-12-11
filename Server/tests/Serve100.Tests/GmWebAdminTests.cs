@@ -12,7 +12,7 @@ internal static class GmWebAdminTests
     public static IEnumerable<(string, Func<Task>)> Cases()
     {
         yield return ("GM advanced mail supports gold-only, crafted weapon with top quality/amp and rejects invalid craft", AdvancedMail);
-        yield return ("GM maintenance supports wallet delta, fatigue restore, account contracts and safe/force mail cleanup", MaintenanceRules);
+        yield return ("GM maintenance supports wallet delta, fatigue restore, account contracts, safe/force mail cleanup and SP/TP", MaintenanceRules);
         yield return ("GM catalog infers weapon subtypes, filters placeholders and remains v1 cache compatible", CatalogEnhancements);
         yield return ("GM audit log persists JSONL entries, filters with pagination and exports UTF-8 BOM CSV", AuditLog);
     }
@@ -218,6 +218,19 @@ internal static class GmWebAdminTests
         var forceDel = safeDel with { OperationId = Guid.NewGuid(), ForceDelete = true };
         var afterDel = LocalGmMaintenanceRules.Plan(acctWithMail, mailCommitted, forceDel, now);
         Check.Equal(0, LocalMailboxRules.Project(afterDel.Character.Gameplay.Mailbox).Mails.Length);
+
+        // 5. SP/TP 设置：仅改指定项、回执可重放、无变化和无关字段拒绝
+        var spCmd = new LocalGmMaintenanceCommand("cloud:1001", 1, LocalGmMaintenanceKind.SkillPoints, Guid.NewGuid(), "set sp") { Sp = 9000 };
+        var spPlan = LocalGmMaintenanceRules.Plan(clearedAccount, clearedCommitted, spCmd, now);
+        Check.Equal((ushort)9000, spPlan.Character.Gameplay.Progression.Sp);
+        Check.Equal(clearedAccount.Selected!.Gameplay.Progression.Tp, spPlan.Character.Gameplay.Progression.Tp);
+        LocalAssetsRules.ValidateGameplayPlan(clearedAccount, clearedCommitted, spPlan.Character, spPlan.Assets);
+        var (spAccount, spCommitted) = CommitPlan(clearedAccount, spPlan);
+        Check.True(LocalGmMaintenanceRules.Receipt(spCommitted, spCmd) is not null);
+        Check.Throws<InvalidDataException>(() =>
+            LocalGmMaintenanceRules.Plan(spAccount, spCommitted, spCmd with { OperationId = Guid.NewGuid() }, now));
+        Check.Throws<InvalidDataException>(() => LocalGmMaintenanceRules.ValidateIntent(spCmd with { Sp = null }));
+        Check.Throws<InvalidDataException>(() => LocalGmMaintenanceRules.ValidateIntent(fCmd with { Tp = 1 }));
 
         return Task.CompletedTask;
     }

@@ -385,6 +385,18 @@
             </div>
             <button id="maint-contract-submit" type="submit" class="s9-btn-primary" disabled>设置账号契约</button>
           </form>
+
+          <form id="maint-skillpoints-form" class="s9-maint-card">
+            <h3>技能点 / 特性点设置</h3>
+            <p class="hint">直接设置角色当前技能页的 SP（技能点）与 TP（特性点），范围 0–65535；填 -1 表示该项不修改。修改后切图或重选角色刷新技能面板。</p>
+            <label>SP（技能点）<input id="maint-sp" type="number" min="-1" max="65535" step="1" value="-1"></label>
+            <label>TP（特性点）<input id="maint-tp" type="number" min="-1" max="65535" step="1" value="-1"></label>
+            <div class="s9-btn-row">
+              <button type="button" class="s9-btn-ghost small" data-maint-fill="sp:65535">SP 满</button>
+              <button type="button" class="s9-btn-ghost small" data-maint-fill="tp:65535">TP 满</button>
+            </div>
+            <button id="maint-skillpoints-submit" type="submit" class="s9-btn-primary" disabled>设置 SP / TP</button>
+          </form>
         </div>
       </section>
     </section>
@@ -478,6 +490,7 @@
             <option value="RestoreFatigue">恢复疲劳 (RestoreFatigue)</option>
             <option value="SetContract">契约设置 (SetContract)</option>
             <option value="DeleteMails">邮箱清理 (DeleteMails)</option>
+            <option value="SkillPoints">SP/TP 设置 (SkillPoints)</option>
             <option value="Notice">系统公告 (Notice)</option>
             <option value="Kick">踢下线 (Kick)</option>
           </select>

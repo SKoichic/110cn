@@ -939,6 +939,7 @@ function updateSendButtons() {
   if ($('maint-wallet-submit')) $('maint-wallet-submit').disabled = !ready || !focused;
   if ($('maint-fatigue-submit')) $('maint-fatigue-submit').disabled = !ready || !focused;
   if ($('maint-contract-submit')) $('maint-contract-submit').disabled = !ready || !focused;
+  if ($('maint-skillpoints-submit')) $('maint-skillpoints-submit').disabled = !ready || !focused;
   if ($('notice-submit')) $('notice-submit').disabled = !state?.serverRunning || busy;
   updateMailDeleteButtons();
   updateAdvancedSummary();
@@ -2107,6 +2108,15 @@ if ($('maint-wallet-form')) $('maint-wallet-form').onsubmit = e => {
   const ch = focusedCharacter();
   runMaintenance({ kind: 'WalletDelta', ceraDelta, goldDelta, coinDelta },
     `确定对角色「${ch?.name}」(#${ch?.characterId}) 执行货币变动？\n点券 ${ceraDelta >= 0 ? '+' : ''}${ceraDelta} · 金币 ${goldDelta >= 0 ? '+' : ''}${goldDelta} · 复活币 ${coinDelta >= 0 ? '+' : ''}${coinDelta}`);
+};
+if ($('maint-skillpoints-form')) $('maint-skillpoints-form').onsubmit = e => {
+  e.preventDefault();
+  const ch = focusedCharacter();
+  const sp = Number($('maint-sp').value), tp = Number($('maint-tp').value);
+  if (!Number.isInteger(sp) || !Number.isInteger(tp) || sp < -1 || sp > 65535 || tp < -1 || tp > 65535) { show('SP/TP 必须是 -1 ~ 65535 的整数。', true); return; }
+  if (sp < 0 && tp < 0) { show('SP 和 TP 至少填一项（-1 表示不修改）。', true); return; }
+  runMaintenance({ kind: 'SkillPoints', sp, tp },
+    `确定修改角色「${ch?.name}」(#${ch?.characterId})？\nSP：${sp < 0 ? '不变' : sp} · TP：${tp < 0 ? '不变' : tp}`);
 };
 if ($('maint-fatigue-submit')) $('maint-fatigue-submit').onclick = () => {
   const ch = focusedCharacter();

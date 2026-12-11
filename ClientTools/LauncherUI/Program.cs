@@ -61,11 +61,11 @@ internal sealed partial class LauncherForm : Form
 
     public LauncherForm(string[] args)
     {
-        Text = "黎明之光 · S7 本地登录器";
+        Text = "DNF 110CN · 本地登录器";
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(1280, 760);
-        MinimumSize = new Size(900, 600);
+        ClientSize = new Size(1280, 728);
+        MinimumSize = new Size(960, 546);
         root = ResolveRoot(args);
         startup = LauncherStartup.Parse(args);
         var mutexName = "Local\\S9A1LauncherUI_" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(root.ToLowerInvariant())))[..24];
@@ -79,7 +79,7 @@ internal sealed partial class LauncherForm : Form
         LoadSettings();
         client = LauncherClientContext.Resolve(root, startup.ClientDirectory, client);
         Controls.Add(view);
-        serverUp = LauncherServerControl.IsReady(root);
+        Refresh110Status();
         serverTimer.Tick += (_, _) => RefreshServerStatus(); serverTimer.Start();
         originTimer.Tick += (_, _) => RefreshOriginReport();
         Shown += async (_, _) => await InitializeWebViewAsync();
@@ -99,6 +99,7 @@ internal sealed partial class LauncherForm : Form
 
             originCheckCancellation?.Cancel(); originTimer.Stop(); originTimer.Dispose();
             resourceScanCancellation?.Cancel();
+            active110Launch?.Dispose(); active110Launch = null;
             try
             {
                 if (launchProcess is { HasExited: false }) launchProcess.Kill(entireProcessTree: true);
@@ -134,6 +135,7 @@ internal sealed partial class LauncherForm : Form
             using var doc = JsonDocument.Parse(File.ReadAllText(settingsPath));
             var json = doc.RootElement;
             if (json.TryGetProperty("client", out var c)) client = c.GetString() ?? "";
+            if (json.TryGetProperty("serverPackDir", out var sp)) serverPackDir = sp.GetString() ?? "";
 
             if (json.TryGetProperty("remember", out var r)) remember = r.GetBoolean();
             if (json.TryGetProperty("multiClient", out var m)) multiClient = m.GetBoolean();
@@ -144,7 +146,7 @@ internal sealed partial class LauncherForm : Form
     private void SaveSettings()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(settingsPath)!);
-        File.WriteAllText(settingsPath, JsonSerializer.Serialize(new { client, remember, multiClient }, new JsonSerializerOptions { WriteIndented = true }));
+        File.WriteAllText(settingsPath, JsonSerializer.Serialize(new { client, serverPackDir, remember, multiClient }, new JsonSerializerOptions { WriteIndented = true }));
     }
 
     private async Task InitializeWebViewAsync()
@@ -183,10 +185,19 @@ internal sealed partial class LauncherForm : Form
             switch (action)
             {
                 case "sync-open": await OpenOriginWindowAsync(); break;
-                case "server-start": await SetServerAsync(true); break;
-                case "server-stop": await SetServerAsync(false); break;
+                case "server-start": await SetServer110Async(true); break;
+                case "server-stop": await SetServer110Async(false); break;
+                case "server-toggle": await SetServer110Async(!serverUp); break;
+                case "game-stop": Stop110Game(); break;
+                case "browse-server": BrowseServerPack(); break;
+                case "mods-refresh": SendMods110(); break;
+                case "mod-toggle": ToggleMod110(message); break;
+                case "mods-apply": await ApplyMods110Async(); break;
+                case "mods-restore": await RestoreMods110Async(); break;
+                case "mods-open-extend": OpenExtendFolder110(); break;
                 case "ready":
-                    SendState(); SendPanelState();
+                    Refresh110Status();
+                    SendState(); SendPanelState(); SendMods110();
                     if (!catalogInitializationStarted)
                     {
                         catalogInitializationStarted = true;
@@ -198,7 +209,11 @@ internal sealed partial class LauncherForm : Form
                 case "maximize": WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized; SendState(); break;
                 case "drag": BeginDrag(); break;
                 case "resize": ResizeFromEdge(Read(message, "edge")); break;
-                case "browse": await BrowseClientAsync(); break;
+                case "browse":
+                case "choose-client":
+                    await BrowseClientAsync();
+                    SendMods110();
+                    break;
                 case "check": await CheckClientAsync(); break;
                 case "setting": ApplySetting(message); SendState(); SendPanelState(); break;
                 case "render-mode": SendState(); break;
@@ -207,9 +222,9 @@ internal sealed partial class LauncherForm : Form
                     if (currentPanel == "gm" && !busy) await ScanClientResourcesAsync();
                     break;
                 case "login": LocalLogin(); break;
-                case "logout": authenticated = true; stage = "本地 S7 模式已就绪"; SendState(); break;
+                case "logout": authenticated = true; stage = "110CN 本地模式已就绪"; SendState(); break;
                 case "launch":
-                    await LaunchGameAsync();
+                    await Launch110GameAsync();
                     break;
                 case "cancel": originCheckCancellation?.Cancel(); break;
                 case "panel-command": await HandlePanelCommandAsync(message); break;
@@ -453,7 +468,42 @@ internal sealed partial class LauncherForm : Form
     private void SendState()
     {
         if (view.CoreWebView2 is null) return;
-        Send(new { type = "state", runProgress = runProgress.View, serverUp, serverChanging, canControlServer = SourceMode, preview = false, authenticated, account = "local", accountReady = authenticated, remember, hasSavedPassword = false, savedAccount = "local", client, version = "S7 LauncherUI " + CurrentVersionText, busy, game = gameRunning, multiClient, renderMode = "d3d11", maximized = WindowState == FormWindowState.Maximized, stage, updateAvailable = update.Available && update.LauncherAvailable, serverUpdateAvailable = update.ServerAvailable, updateRunning = false, updatePercent = update.Percent, updateVersion = update.Version, serverVersion = update.ServerVersion, gmScan, releases = Array.Empty<object>(), mods = new { } });
+        Send(new
+        {
+            type = "state",
+            runProgress = runProgress.View,
+            serverUp,
+            serverChanging,
+            canControlServer = true,
+            serverPackDir = server110Status.ServerDirectory,
+            serverPort = server110Status.ChannelPort,
+            serverPid = server110Status.HostPid,
+            serverSummary = server110Status.Summary,
+            preview = false,
+            authenticated,
+            account = "local",
+            accountReady = authenticated,
+            remember,
+            hasSavedPassword = false,
+            savedAccount = "local",
+            client,
+            version = "DNF 110CN " + CurrentVersionText,
+            busy,
+            game = gameRunning,
+            multiClient,
+            renderMode = "d3d11",
+            maximized = WindowState == FormWindowState.Maximized,
+            stage,
+            updateAvailable = false,
+            serverUpdateAvailable = false,
+            updateRunning = false,
+            updatePercent = update.Percent,
+            updateVersion = update.Version,
+            serverVersion = update.ServerVersion,
+            gmScan,
+            releases = Array.Empty<object>(),
+            mods = new { }
+        });
     }
 
     private void SendPanelState()

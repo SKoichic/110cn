@@ -33,6 +33,8 @@ public static partial class Program
             executor=new LocalAuraEmblemMoveExecutor(assets,auraEmblem,services.GetRequiredService<LocalAuraEmblemMoveCatalog>(),services.GetRequiredService<ILocalTownRoutes>(),executor);
         if(Store<ILocalEpicDesignStore>() is {} epicDesign)
             executor=new LocalEpicDesignExecutor(assets,epicDesign,services.GetRequiredService<LocalEpicDesignCatalog>(),executor);
+        if(services.GetService<ServerOptions>() is { Client110BridgeEnabled: true })
+            executor=new LocalClient110RecipeEnchantExecutor(assets,executor);
         if(Store<ILocalBackgroundStore>() is {} backgrounds)
             executor=new LocalBackgroundExecutor((ILocalEntryStore)assets,assets,backgrounds,services.GetRequiredService<LocalBackgroundResources>(),services.GetRequiredService<ILocalTownRoutes>(),executor);
         return executor;
@@ -165,7 +167,8 @@ public static partial class Program
         executor=new LocalPotionExecutor(assets,services.GetRequiredService<LocalPvfItemTemplates>(),executor,
             clientDelegatedCombatEnabled:delegatedCombat,towns:services.GetRequiredService<ILocalTownRoutes>());
         executor=new LocalRaidEffectCoinExecutor(assets,services.GetRequiredService<ILocalItemTemplates>(),
-            services.GetRequiredService<ILocalTownRoutes>(),executor);
+            services.GetRequiredService<ILocalTownRoutes>(),executor,
+            isClient110?services.GetRequiredService<LocalCommerceCatalog>().Client110Firecracker:null);
         executor=new LocalPetCareExecutor(assets,services.GetRequiredService<LocalCommerceCatalog>().PetCare,executor);
         executor=new LocalDisguiseExecutor(assets,services.GetRequiredService<LocalDisguiseCatalog>(),services.GetRequiredService<ILocalTownRoutes>(),executor);
         executor=new LocalUniqueAvatarActionExecutor(assets,services.GetRequiredService<LocalUniqueAvatarActionCatalog>(),services.GetRequiredService<ILocalTownRoutes>(),executor);

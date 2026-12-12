@@ -128,6 +128,31 @@ SQLite 成品在 `dist/WinServer110-SQLite-20261212`。`start.bat` 与 `stop.bat
 - 连带更新：`MySqlHostAccess.cs` 的 `InternalsVisibleTo`、`BuildIdentity.ps1` 的必需产物清单、`BuildIdentity.cs` 与 `ArchitectureTests` 的程序集名映射（新增 `ProjectArtifacts` 统一映射）、`Smoke-Default.ps1`、登录器的启动与包校验、`START_SERVER.bat`/`STOP_SERVER.bat`、`Start-Game.ps1` 等工具入口以及相关文档。
 - 部署包是自包含发布，`Serve110.Host` 必须用 `dotnet publish -r win-x64 --self-contained` 产出 apphost、`deps.json` 与 `runtimeconfig.json`。框架依赖版 apphost 放进自包含目录会因为找不到共享运行时而直接退出；换程序集名后还必须同时部署重编的 `Serve100.Infrastructure.dll`，否则 `InternalsVisibleTo` 不匹配，启动即 `TypeLoadException`。
 
+### 第四轮：结算断线闪退、开场教程与公告文案
+
+按运行日志（`00ddf980…`）定位到三个服务端问题，另有一项需要玩家确认触发动作。
+
+**打死 boss 结算时断线并闪退。** `C46` 结算报 `NotSupportedException: Dungeon rental points require a complete settlement proof`，Host 关闭连接，客户端随即闪退。原因是 `ILocalAssetsStore` 对「可选能力」提供默认实现并抛 `NotSupportedException`，只有 MySQL 覆写了 `PrepareDungeonRentalRewardAsync`；单机 SQLite 没覆写，于是打出租赁点奖励时走默认实现。结算执行器只把 `InvalidDataException` 当业务拒绝，`NotSupportedException` 直接穿透到 TcpServer。
+
+修复两点：
+
+- `SqliteStateStore` 覆写 `PrepareDungeonRentalRewardAsync`：先用 `LocalDungeonRentalRewardRules.Validate` 校验租赁点奖励的完整证明，再复用通用 gameplay 提交，把同一份结算计划写进一个事务。
+- `LocalAssetsRules.ValidateGameplayPlan` 的租赁点检查从「必须完全不变」放宽为「只允许增加、不允许减少」：增加由结算证明约束，消费仍必须走专用购买证明。这样同一份计划在结算后的 prepared 证明复验也能通过。
+
+**新建角色跳过开场教程。** `LocalEntryModule` 创建角色时把 `CompleteOpening` 固定成 `Client110Bridge`，执行器据此把模板的教程标记为已完成并把返回点写成赛丽亚房，客户端于是直接进城，开场教程与教程给的初始装备都没了。
+
+修复：`LocalCreateCommand` 新增 `AllowAdvancedJobs`，110CN 桥接只用它放开弓箭手（职业 16），不再顺手完成开场；`CompleteOpening` 保留给测试和预置角色。正常创建的角色因此保留出生教程，由客户端 C143 完成开场。
+
+**登录时弹出英文存储公告。** 公告内容是存储层内部说明 `SQLite standalone storage does not yet persist attendance events`。C1772（战令助力）在拒绝时把 `outcome.Reason` 原样当公告发出去，活动执行器的拒绝原因正是这句英文。修复：该模块统一走 `PlayerFacingReason`，内部英文说明只写日志，公告改成中文提示「该活动在单机存档下暂不可用。」
+
+**尚未定位：登录后提示「玩家不存在」。** 该文案不在服务端源码里，客户端自己弹出。整轮日志里没有任何 `PENDING`/未处理异常，`C1395` 返回 Accepted，`C120` 进城同步正常，所以不是服务端报错。需要玩家给出触发动作（进城镇就弹、点冒险团、点好友/邮件、还是在角色列表点开始游戏）才能定位。
+
+### 第四轮验证
+
+- Server Release 构建 0 警告 0 错误。
+- `TEST.bat --group dungeon,assets,entry`：247/248。唯一失败 `LocalDungeonSelectionReturnTests::…rollback…` 在基线提交 `a9ecc16` 的独立 worktree 上同样失败（同样的断言与行号），属于既有失败，不是本轮引入。
+- 部署到运行目录并重启：`FoundationReady`，`192.168.0.167:28001` 监听。
+
 ### 验证
 
 - Server Release 与登录器 Release 构建 0 警告 0 错误。
@@ -142,5 +167,7 @@ SQLite 成品在 `dist/WinServer110-SQLite-20261212`。`start.bat` 与 `stop.bat
 - 游戏内：登录器开始游戏、选角、进入城镇。`Server/runtime/logs/server/<RunId>/events.jsonl` 应出现 `Client110HoneyTimeSynced` 一类结果，不再出现 `Gameplay command is PENDING`；城镇同步 C120 与切换频道也应完成而不断线。
 - 打开登录器确认窗口图标，并确认 exe 旁生成 `.DNF110CNLauncher`。
 - 改名后登录器从同目录 `Server` 启动的是 `Serve110.Host.exe`；如果直接双击旧的 `Serve100.Host.exe` 会找不到（该文件已从运行目录移除）。
+- 本轮请重点验：新建角色应先进开场教程并拿到初始装备；打死 boss 结算不应断线；登录时不应再出现英文存储公告。
+- 「玩家不存在」提示需要提供触发动作才能定位。
 - 公会、拍卖、团本账本和部分 110CN 扩展进度仍是空读或写入拒绝；这些功能本轮没有实现。
 - 还有三个契约在单机 SQLite 下没有任何存储实现：`ILocalMedalGemStore`、`ILocalAdventurePurchaseStore`、`ILocalClient110AccountFlagStore`。它们的执行器在两种存储下都靠 `assets` 对象判定接线，SQLite 下仍判定不成立，相关请求会落到未处理命令并断开游戏连接。这是本轮之外的缺口，需要先决定这三项在单机是否保留再补存储。

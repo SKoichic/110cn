@@ -152,6 +152,16 @@ public static class Client110AttendanceEventsModule
             await TrySendMailAlarmAsync(context, sequence, token);
     }
 
+    /// <summary>
+    /// 公告只发玩家能读懂的中文。存储层未实现某功能时会给出内部英文说明（例如
+    /// “SQLite standalone storage does not yet persist …”），那条说明留在日志里，
+    /// 不要原样当公告弹出。
+    /// </summary>
+    private static string PlayerFacingReason(string? reason)
+        => string.IsNullOrWhiteSpace(reason) || reason.Any(ch => ch is >= '\u4e00' and <= '\u9fff')
+            ? reason ?? ""
+            : "该活动在单机存档下暂不可用。";
+
     internal static async ValueTask<RouteResult> HandleHoneyTime680Async(
         Client110EventRewardRequest request,
         ushort sequence,
@@ -276,7 +286,7 @@ public static class Client110AttendanceEventsModule
             await context.RecordResultAsync("Client110BattlePassSocialRejected", outcome.Reason);
             string notice = outcome.Reason is "AttendanceEventsPrepare" or "AssetsPrepare" or "PersistenceFailure"
                 ? "战令助力状态保存失败，请稍后重试"
-                : outcome.Reason;
+                : PlayerFacingReason(outcome.Reason);
             await Client110FestivalItemsModule.SendNoticeAsync(
                 context,
                 LocalServerNoticePackets.Opcode,
@@ -327,7 +337,7 @@ public static class Client110AttendanceEventsModule
         if (outcome.Accepted && outcome.Before is { } before && outcome.Assets is { } assets)
             AddInventoryDeltas(bodies, before, assets);
         else if (!outcome.Accepted && !string.IsNullOrWhiteSpace(outcome.Reason))
-            bodies.Add((0, LocalServerNoticePackets.Opcode, LocalServerNoticePackets.Announcement(outcome.Reason)));
+            bodies.Add((0, LocalServerNoticePackets.Opcode, LocalServerNoticePackets.Announcement(PlayerFacingReason(outcome.Reason))));
 
         await Client110FestivalItemsModule.SendAllAsync(context, sequence, bodies, token);
 
@@ -404,7 +414,7 @@ public static class Client110AttendanceEventsModule
         }
         else if (!outcome.Accepted && !string.IsNullOrWhiteSpace(outcome.Reason))
         {
-            bodies.Add((0, LocalServerNoticePackets.Opcode, LocalServerNoticePackets.Announcement(outcome.Reason)));
+            bodies.Add((0, LocalServerNoticePackets.Opcode, LocalServerNoticePackets.Announcement(PlayerFacingReason(outcome.Reason))));
         }
 
         await Client110FestivalItemsModule.SendAllAsync(context, sequence, bodies, token);
@@ -467,7 +477,7 @@ public static class Client110AttendanceEventsModule
         }
         else if (!outcome.Accepted && !string.IsNullOrWhiteSpace(outcome.Reason))
         {
-            bodies.Add((0, LocalServerNoticePackets.Opcode, LocalServerNoticePackets.Announcement(outcome.Reason)));
+            bodies.Add((0, LocalServerNoticePackets.Opcode, LocalServerNoticePackets.Announcement(PlayerFacingReason(outcome.Reason))));
         }
 
         await Client110FestivalItemsModule.SendAllAsync(context, sequence, bodies, token);

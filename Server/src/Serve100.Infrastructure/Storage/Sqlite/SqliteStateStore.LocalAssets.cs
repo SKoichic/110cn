@@ -110,6 +110,14 @@ public sealed partial class SqliteStateStore : ILocalAssetsStore, ILocalAradStor
     public async ValueTask<IPreparedLocalAssetsWrite> PrepareAncientHeroLuckyBoxAsync(LocalAccountSnapshot expected,LocalAssetsSnapshot before,
         LocalAncientHeroLuckyBoxPlan plan,ILocalTownRoutes towns,CancellationToken token)
         =>await PrepareGameplayChangeCore(expected,before,plan.Character,plan.Assets,null,token,luckyBox:plan,luckyBoxTowns:towns,contractGrant:plan.ContractGrant);
+    public async ValueTask<IPreparedLocalAssetsWrite> PrepareDungeonRentalRewardAsync(LocalAccountSnapshot expected,
+        LocalAssetsSnapshot before,LocalCharacter character,LocalAssetsSnapshot next,LocalDungeonState run,
+        ILocalWeaponRentalCatalog catalog,CancellationToken token)
+    {
+        // 单机按同一份结算计划落库：先校验租赁点奖励的完整证明，再复用通用 gameplay 提交。
+        LocalDungeonRentalRewardRules.Validate(expected,before,next,run,catalog);
+        return await PrepareGameplayChangeCore(expected,before,character,next,null,token);
+    }
     public async ValueTask<IPreparedLocalAssetsWrite> PreparePetCareAsync(LocalAccountSnapshot expected,LocalAssetsSnapshot before,LocalPetCarePlan plan,CancellationToken token)
         =>await PrepareGameplayChangeCore(expected,before,plan.Character,plan.Assets,null,token,petCare:plan);
     public async ValueTask<IPreparedLocalAssetsWrite> PreparePetGrowthAsync(LocalAccountSnapshot expected,

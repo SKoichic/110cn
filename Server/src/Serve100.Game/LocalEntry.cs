@@ -149,7 +149,7 @@ public sealed record LocalSaveGameOptionsCommand(ImmutableArray<byte> Options,in
 public sealed record LocalSaveClient110GameOptionsCommand(ImmutableArray<byte> Options,int ExpectedLength=506) : SessionCommand;
 public sealed record LocalDuelChannelInfoCommand : SessionCommand;
 public sealed record LocalNameCheckCommand(string Name) : SessionCommand;
-public sealed record LocalCreateCommand(byte Job,string Name,byte GrowType=0,bool CompleteOpening=false) : SessionCommand;
+public sealed record LocalCreateCommand(byte Job,string Name,byte GrowType=0,bool CompleteOpening=false,bool AllowAdvancedJobs=false) : SessionCommand;
 public sealed record LocalServerCharacterListCommand(bool LocalServer) : SessionCommand;
 public sealed record LocalDeleteCharacterCommand(ushort DisplayIndex, string Confirmation) : SessionCommand;
 public sealed record LocalSelectCommand(ushort DisplayIndex) : SessionCommand;
@@ -412,7 +412,9 @@ public sealed class LocalEntryExecutor(ILocalEntryStore store,ILocalCharacterTem
                     return Prepared(await store.PrepareSaveAsync(before,current with {Phase=LocalEntryPhase.CharacterList,Selected=null},false,token),before,LocalEntryStatus.List,channel:channel with {Ready=false,Position=null});
                 case LocalCreateCommand create:
                     if(before.Phase!=LocalEntryPhase.CharacterList)return Result(LocalEntryStatus.InvalidPhase);
-                    byte maxCreateJob=create.CompleteOpening?(byte)16:(byte)15;
+                    // 正常创建保留出生教程（由客户端 C143 完成开场）；只有显式 CompleteOpening
+                    // 的调用方（测试或预置角色）才直接标记开场通关。AllowAdvancedJobs 单独放开弓箭手。
+                    byte maxCreateJob=create.CompleteOpening||create.AllowAdvancedJobs?(byte)16:(byte)15;
                     if(!LocalEntryRules.ValidName(create.Name) || create.Job>maxCreateJob || create.GrowType>5)return Result(LocalEntryStatus.Invalid);
                     if(current.Characters.Length>=LocalCharacterSlots.Capacity(current.Premium))return Result(LocalEntryStatus.CapacityReached);
                     if(current.Characters.Any(c=>LocalEntryRules.NameKey(c.Name)==LocalEntryRules.NameKey(create.Name)))return Result(LocalEntryStatus.NameTaken);

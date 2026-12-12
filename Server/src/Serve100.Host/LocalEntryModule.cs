@@ -380,7 +380,7 @@ public sealed class LocalEntryModule(ILocalEntryStore store, byte[] channelScrip
                     byte createGrow=context.Client110Bridge
                         ?Client110EntryPackets.ReadCreateGrowType(create.Job,create.Options)
                         :LocalEntryPackets.ReadCreateGrowType(create.Job,create.Options);
-                    command=new LocalCreateCommand(create.Job,create.Name,createGrow,CompleteOpening:context.Client110Bridge);break;
+                    command=new LocalCreateCommand(create.Job,create.Name,createGrow,AllowAdvancedJobs:context.Client110Bridge);break;
                 case Client110EntryPackets.ServerCharacterListRequestOpcode when context.Client110Bridge:
                     requestedServer = Client110EntryPackets.ReadServerCharacterListRequest(packet.Body);
                     command = new LocalServerCharacterListCommand(requestedServer == Client110ChannelDirectoryPackets.DefaultServerGroup);

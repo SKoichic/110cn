@@ -19,24 +19,42 @@ internal static class LauncherUiAssets
         return false;
     }
 
-    public static void Bind(CoreWebView2 core, CoreWebView2Environment environment)
+    public static void Bind(CoreWebView2 core)
     {
-        string uiHost = Path.Combine(Path.GetTempPath(), "S9A1LauncherUI-ui");
-        Directory.CreateDirectory(uiHost);
-        core.SetVirtualHostNameToFolderMapping("launcher.local", uiHost, CoreWebView2HostResourceAccessKind.DenyCors);
-        core.AddWebResourceRequestedFilter("https://launcher.local/*", CoreWebView2WebResourceContext.All);
-        core.WebResourceRequested += (_, args) =>
+        core.SetVirtualHostNameToFolderMapping(
+            "launcher.local",
+            Materialize(),
+            CoreWebView2HostResourceAccessKind.DenyCors);
+    }
+
+    public static string Materialize()
+    {
+        if (Files.Count == 0 || !Files.ContainsKey("index.html"))
+            throw new InvalidOperationException("登录器界面资源没有打进程序。");
+
+        string root = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "S9A1", "LauncherUI", "ui");
+        string stamp = string.Join('\n', Files
+            .OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(pair => pair.Key + ":" + pair.Value.Length.ToString()));
+        string stampPath = Path.Combine(root, ".stamp");
+        if (File.Exists(stampPath)
+            && File.ReadAllText(stampPath) == stamp
+            && File.Exists(Path.Combine(root, "index.html")))
+            return root;
+
+        if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        foreach (var pair in Files)
         {
-            if (!Uri.TryCreate(args.Request.Uri, UriKind.Absolute, out var uri)) return;
-            string path = Uri.UnescapeDataString(uri.AbsolutePath).TrimStart('/');
-            if (path.Length == 0) path = "index.html";
-            if (!TryGet(path, out var bytes))
-            {
-                args.Response = environment.CreateWebResourceResponse(new MemoryStream(), 404, "Not Found", "Content-Type: text/plain; charset=utf-8");
-                return;
-            }
-            args.Response = environment.CreateWebResourceResponse(new MemoryStream(bytes), 200, "OK", "Content-Type: " + ContentType(path));
-        };
+            if (pair.Key.Contains("..", StringComparison.Ordinal)) continue;
+            string path = Path.GetFullPath(Path.Combine(root, pair.Key.Replace('/', Path.DirectorySeparatorChar)));
+            if (!path.StartsWith(Path.GetFullPath(root), StringComparison.OrdinalIgnoreCase)) continue;
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllBytes(path, pair.Value);
+        }
+        File.WriteAllText(stampPath, stamp);
+        return root;
     }
 
     public static string ContentType(string relativePath)

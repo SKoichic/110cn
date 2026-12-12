@@ -26,7 +26,7 @@ internal sealed class OriginSyncForm : Form
         var core = view.CoreWebView2;
         core.Settings.AreDefaultContextMenusEnabled = false;
         core.Settings.IsStatusBarEnabled = false;
-        LauncherUiAssets.Bind(core, environment);
+        LauncherUiAssets.Bind(core);
         core.NavigationStarting += (_, e) =>
         {
             if (e.Uri != "https://launcher.local/sync.html") e.Cancel = true;

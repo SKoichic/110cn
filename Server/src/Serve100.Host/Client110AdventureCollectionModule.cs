@@ -27,7 +27,7 @@ internal sealed class Client110AdventureCollectionModule(ILocalQuestCatalog? que
     // 图鉴引导任务（objective=register adventure collection equip item）以图鉴状态为准：
     // 物品已经在账号图鉴里时，直接把该角色的任务目标推进到可完成，避免"先登记后接任务"卡死。
     internal static async ValueTask TriggerCollectionQuestsAsync(RouteContext context,
-        Client110AdventureCollectionState state, ILocalQuestCatalog? quests, CancellationToken token)
+        Client110AdventureCollectionState state, ILocalQuestCatalog? quests, ushort sequence, CancellationToken token)
     {
         if (quests is null) return;
         if (context.Session.Snapshot.Get<LocalAccountSnapshot>() is not { Phase: LocalEntryPhase.TownReady, Selected: { } character })
@@ -45,6 +45,9 @@ internal sealed class Client110AdventureCollectionModule(ILocalQuestCatalog? que
             {
                 await context.Session.SubmitAsync(new LocalQuestTriggerCommand(id, 0, 0), token);
                 await context.RecordResultAsync("Client110AdventureCollectionQuest", $"quest={id}; objective=collection");
+                // 目标在服务端推进到 0 后必须重新投影任务列表，否则客户端仍显示未完成。
+                if (context.Session.Snapshot.Get<LocalAccountSnapshot>()?.Selected is { } updated)
+                    await Client110QuestsCommerceModule.ProjectQuestsInternalAsync(context, sequence, updated, quests, null, token);
             }
             catch (InvalidDataException error)
             {
@@ -101,7 +104,7 @@ internal sealed class Client110AdventureCollectionModule(ILocalQuestCatalog? que
         }
 
         await SendNoticeForTypeAsync(context, packet.Sequence, request.CollectionType, outcome.State, token);
-        await TriggerCollectionQuestsAsync(context, outcome.State, _quests, token);
+        await TriggerCollectionQuestsAsync(context, outcome.State, _quests, packet.Sequence, token);
         await SendAckAsync(context, packet.Sequence,
             Client110AdventureCollectionPackets.Ack(0, request.CollectionType, outcome.RegisteredItemId), token);
         return new("Client110AdventureCollectionRegistered", $"type={request.CollectionType}; item={outcome.RegisteredItemId}");
@@ -116,7 +119,7 @@ internal sealed class Client110AdventureCollectionModule(ILocalQuestCatalog? que
             return;
         await SendNoticeForTypeAsync(context, sequence, Client110AdventureCollectionPackets.CardCollectionType, outcome.State, token);
         await SendNoticeForTypeAsync(context, sequence, Client110AdventureCollectionPackets.EquipCollectionType, outcome.State, token);
-        await TriggerCollectionQuestsAsync(context, outcome.State, quests, token);
+        await TriggerCollectionQuestsAsync(context, outcome.State, quests, sequence, token);
     }
 
     private static ValueTask SendNoticeForTypeAsync(

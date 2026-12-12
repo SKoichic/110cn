@@ -147,6 +147,16 @@ SQLite 成品在 `dist/WinServer110-SQLite-20261212`。`start.bat` 与 `stop.bat
 
 **尚未定位：登录后提示「玩家不存在」。** 该文案不在服务端源码里，客户端自己弹出。整轮日志里没有任何 `PENDING`/未处理异常，`C1395` 返回 Accepted，`C120` 进城同步正常，所以不是服务端报错。需要玩家给出触发动作（进城镇就弹、点冒险团、点好友/邮件、还是在角色列表点开始游戏）才能定位。
 
+**「玩家不存在」的定位与处理。** 进城那一秒的帧里唯一失败的是 `C1800`（Arad 运行时）`LocalAradRuntimeRejected 3`。`LocalAradRuntimeExecutor` 的关键门槛是 `account.AdventureEconomy is not {} shop`，而这个目录在 `FoundationService` 里只对非 110CN 加载（`if(!isClient110)`），所以 110CN 产品（MySQL 与 SQLite 都一样）恒为 null；此外 `AdventureEconomy` 的绑定点原本只有 `MySqlStateStore`，SQLite 的账号快照根本没有这个字段。
+
+处理：把冒险团经济目录的读取移出 `!isClient110` 门禁（读不到时 `RunLegacyCatalog` 只记一条 `Client110LegacyCatalogSkipped`，行为与之前一致），给 `SqliteStateStore` 补 `BindAdventureEconomy` 并在账号快照投影里带上它，同时加一条 `AdventureEconomyReady` 日志便于核对。实测这份 110CN PVF 提供该目录：
+
+```
+AdventureEconomyReady Offers=36 MaximumLevel=50 ClientUI=NOT_OBSERVED
+```
+
+因此 `C1800` 不再因为 `AdventureEconomy==null` 回错误码 3；冒险团购买、每日 Arad 与经济收益也随之可用。这条目录源自 100 级资源，若游戏内商品/价格与 110 版本不符，可把门禁改回去立即恢复原状。
+
 ### 第四轮验证
 
 - Server Release 构建 0 警告 0 错误。

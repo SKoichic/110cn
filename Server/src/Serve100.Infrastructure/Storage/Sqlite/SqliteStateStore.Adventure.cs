@@ -6,6 +6,17 @@ namespace Serve100.Infrastructure.Storage;
 
 public sealed partial class SqliteStateStore : ILocalAdventureStore
 {
+    private LocalAdventureEconomyCatalog? _adventureEconomy;
+
+    /// <summary>冒险团经济目录来自 PVF，不是玩家存档；绑定后随每次账号快照投影。</summary>
+    public void BindAdventureEconomy(LocalAdventureEconomyCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        var prior=Interlocked.CompareExchange(ref _adventureEconomy,catalog,null);
+        if(prior is not null&&!ReferenceEquals(prior,catalog))
+            throw new InvalidOperationException("Adventure economy catalog is already bound");
+    }
+
     public async Task<bool> AdventureNameAvailableAsync(LocalAccountSnapshot account,string name,CancellationToken token)
     {
         if(!LocalAdventureRules.ValidName(name))return false;

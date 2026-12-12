@@ -441,11 +441,16 @@ internal sealed class FoundationService(TcpServer server,IStateStore store,IReso
                     return guildDungeons.Resources.Dungeons.SelectMany(d=>d.Rewards).Select(r=>r.Item)
                         .Append(guildDungeons.Resources.RepeatRewardItem).Where(id=>id!=0).Distinct().ToArray();
                 },[]);
-                adventureEconomy=resources is PvfResourceProvider adventurePvf
-                    ?RunLegacyCatalog<LocalAdventureEconomyCatalog?>(isClient110,log,"AdventureEconomy",()=>LocalAdventureEconomyResources.Read(adventurePvf),null)
-                    :null;
             }
+            // 110CN 同样读取冒险团经济目录：Arad 运行时、冒险团购买与收益都依赖它。
+            // 读不到时 RunLegacyCatalog 只记一条 Skipped，行为与之前一致。
+            adventureEconomy=resources is PvfResourceProvider adventureEconomyPvf
+                ?RunLegacyCatalog<LocalAdventureEconomyCatalog?>(isClient110,log,"AdventureEconomy",()=>LocalAdventureEconomyResources.Read(adventureEconomyPvf),null)
+                :null;
             var adventureProducts=adventureEconomy?.Offers.Values.Select(offer=>offer.ItemId)??Enumerable.Empty<uint>();
+            if(adventureEconomy is not null)
+                log.LogInformation("AdventureEconomyReady Offers={Offers} MaximumLevel={MaximumLevel} ClientUI=NOT_OBSERVED",
+                    adventureEconomy.Offers.Count,adventureEconomy.MaximumLevel);
             var staticGiftRoots=quests!.RewardTemplateIds.Concat(commerce.TemplateIds).Concat(dungeons?.RubyResources?.TreasureIds??[])
                 .Concat(summerRoots).Concat(guildRewardItems).Concat(adventureProducts).Concat(commerce.BattlePassRewardTemplates.Select(t=>t.TemplateId))
                 .Distinct().ToArray();
@@ -619,6 +624,7 @@ internal sealed class FoundationService(TcpServer server,IStateStore store,IReso
                 sqliteStorage.BindWeaponTemplates(items);
                 sqliteStorage.BindBattlePassDefinition(commerce.BattlePass);
                 if(mailPolicy is not null) sqliteStorage.BindAssetCarryPolicy(mailPolicy);
+                if(adventureEconomy is not null) sqliteStorage.BindAdventureEconomy(adventureEconomy);
             }
             if(localStore is MySqlStateStore storage)
             {

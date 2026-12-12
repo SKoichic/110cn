@@ -45,7 +45,7 @@ internal static class ArchitectureTests
 
     private static void ValidateProject(string project, XDocument document)
     {
-        if (project != "Serve100.Tests" && document.Descendants("PackageReference").Any(reference =>
+        if (project is not "Serve100.Tests" and not "Serve100.Infrastructure" && document.Descendants("PackageReference").Any(reference =>
             IsSqliteDependency(reference.Attribute("Include")?.Value ?? "")))
             throw new InvalidOperationException($"Architecture: {project} cannot use SQLite in the runtime dependency graph");
         foreach (var reference in document.Descendants().Where(node => node.Name.LocalName == "ProjectReference"))
@@ -78,7 +78,7 @@ internal static class ArchitectureTests
         foreach (var handle in metadata.AssemblyReferences)
         {
             string name = metadata.GetString(metadata.GetAssemblyReference(handle).Name);
-            if (project != "Serve100.Tests" && IsSqliteDependency(name))
+            if (project is not "Serve100.Tests" and not "Serve100.Infrastructure" && IsSqliteDependency(name))
                 throw new InvalidOperationException($"Architecture: {project} cannot reference {name}");
             if (name.StartsWith("Serve100.", StringComparison.Ordinal))
             {
@@ -130,7 +130,10 @@ internal static class ArchitectureTests
         var runtimeSqlite = XDocument.Parse("""
             <Project><ItemGroup><PackageReference Include="Microsoft.Data.Sqlite" /></ItemGroup></Project>
             """);
-        Check.Throws<InvalidOperationException>(() => ValidateProject("Serve100.Infrastructure", runtimeSqlite));
+        Check.Throws<InvalidOperationException>(() => ValidateProject("Serve100.Protocol", runtimeSqlite));
+        Check.Throws<InvalidOperationException>(() => ValidateProject("Serve100.Game", runtimeSqlite));
+        Check.Throws<InvalidOperationException>(() => ValidateProject("Serve100.Host", runtimeSqlite));
+        ValidateProject("Serve100.Infrastructure", runtimeSqlite);
 
         // 独立构造最小PE元数据，验证违规未能进入正式代码时，检查器自身也会拒绝它。
         foreach (var (assembly, space, type) in new[]

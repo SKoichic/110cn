@@ -94,7 +94,7 @@ internal static class RaidEmptyMapTests
         source.Execute("UPDATE next_schema_modules SET version=37 WHERE module='local-entry'");
         string hash=source.Hash();await Assert.ThrowsAsync<InvalidDataException>(async()=>{await SourceSnapshotPlanner.BuildAsync(source.Path,hash,default);});
         Assert.Equal(hash,source.Hash());
-        source.Execute("UPDATE next_schema_modules SET version=35 WHERE module='local-entry'; CREATE TABLE local_raid_completions(raid_id TEXT PRIMARY KEY,manifest TEXT); INSERT INTO local_raid_completions VALUES('old','{}')");
+        source.Execute("UPDATE next_schema_modules SET version=36 WHERE module='local-entry'; CREATE TABLE local_raid_completions(raid_id TEXT PRIMARY KEY,manifest TEXT); INSERT INTO local_raid_completions VALUES('old','{}')");
         hash=source.Hash();await Assert.ThrowsAsync<InvalidDataException>(async()=>{await SourceSnapshotPlanner.BuildAsync(source.Path,hash,default);});Assert.Equal(hash,source.Hash());
     }
 }

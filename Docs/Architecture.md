@@ -1,13 +1,13 @@
 # 五项目与真实边界
 
-游戏服务位于 [Server](../Server/README.md)，使用 C#/.NET 10、Generic Host、原生 TCP、有界 Channel 和 MySQL 8.4/InnoDB。[云端账号网关](../CloudLauncher/Gateway/README.md) 单独构建，负责账号认证和游戏连接接入。SQLite 用于[旧存档迁移与历史回归](Modules/Storage-Sqlite-History.md)。
+游戏服务位于 [Server](../Server/README.md)，使用 C#/.NET 10、Generic Host、原生 TCP、有界 Channel。默认存储是 MySQL 8.4/InnoDB；单机本地账号可选用 SQLite。[云端账号网关](../CloudLauncher/Gateway/README.md) 单独构建，负责账号认证和游戏连接接入，并继续使用 MySQL。历史 SQLite 结构与导入见[旧存档迁移与历史回归](Modules/Storage-Sqlite-History.md)。
 
 | 项目 | 责任与实际入口 |
 | --- | --- |
 | Host | Program、EffectiveConfiguration、TcpServer、Routing、LocalEntryModule；配置、连接、DTO与命令适配 |
 | Protocol | PacketCodec、FrameAccumulator、LocalEntryPackets、LauncherCompatibility；字节与字段规则 |
 | Game | GameSession、Contracts、LocalEntry、LocalTownRoutes；状态、命令、规则和实际接口 |
-| Infrastructure | [MySqlStateStore](../Server/src/Serve100.Infrastructure/Storage/MySqlStateStore.cs) 负责持久化，PvfResourceProvider 提供资源，JsonLinesDiagnosticSink 记录帧诊断 |
+| Infrastructure | [MySqlStateStore](../Server/src/Serve100.Infrastructure/Storage/MySqlStateStore.cs) 与单机 [SqliteStateStore](../Server/src/Serve100.Infrastructure/Storage/Sqlite/SqliteStateStore.cs) 负责持久化，PvfResourceProvider 提供资源，JsonLinesDiagnosticSink 记录帧诊断 |
 | Tests | Cases登记、独立向量、真实TCP、事务/生命周期/入口和外部兼容验证 |
 
 Host引用Protocol/Game/Infrastructure；Infrastructure实现Game接口。Game不引用Protocol或Infrastructure，不直接访问Socket或SQL。
@@ -38,7 +38,7 @@ Host引用Protocol/Game/Infrastructure；Infrastructure实现Game接口。Game�
 | Infrastructure | Game |
 | Tests | Host、Protocol、Game、Infrastructure |
 
-Game与Protocol的编译类型引用禁止Socket和SQL API，包括System.Net.Sockets、System.Data、Microsoft.Data.Sqlite及SQLitePCL。元数据检查覆盖被编译使用的限定名、别名和静态引用，不靠源码关键词；独立构造PE元数据和错误项目声明验证检查器会拒绝违规。
+Game与Protocol的编译类型引用禁止Socket和SQL API，包括System.Net.Sockets、System.Data、Microsoft.Data.Sqlite及SQLitePCL。Infrastructure 可以引用 Microsoft.Data.Sqlite，供单机 SQLite 存储使用。元数据检查覆盖被编译使用的限定名、别名和静态引用，不靠源码关键词；独立构造PE元数据和错误项目声明验证检查器会拒绝违规。
 
 这是构建后的静态依赖门禁，不是95的Roslyn构建分析器。它不检查同程序集内所有业务调用职责，不能发现任意反射/动态装载、未启用条件分支或所有MSBuild导入声明，也不能证明事务、副作用、并发、发布或网络行为正确；这些仍由合同、代码审查及实际回归验证。不得删除登记、跳过失败、放宽依赖或添加违规白名单绕过门禁；新增合法公共边界需先说明职责并同步规范和正反例。
 

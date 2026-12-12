@@ -68,7 +68,10 @@ public static class InputPreflight
             gameplay.Validate(modules.CounterEnabled,server);
             if(!gameplay.LocalAccountEnabled || modules.CounterEnabled || modules.SharedBoundaryEnabled || server.ChannelPort!=7001 || server.GamePort!=10019)
                 throw new InvalidOperationException("The accepted launcher requires local entry at 127.0.0.1:7001/10019 with test modules disabled");
-            _ = MySqlRuntimeConfiguration.Load(effective.Settings);
+            if (SqliteRuntimeConfiguration.IsEnabled(effective.Settings))
+                _ = SqliteRuntimeConfiguration.Load(effective.Settings, effective.Root);
+            else
+                _ = MySqlRuntimeConfiguration.Load(effective.Settings);
             foreach(string key in new[]{"Diagnostics:Frames","Lifecycle:StopFile"})_ = effective.OwnedRuntimePath(key);
             checks.Add(new("LaunchConfiguration","Passed",null));
         }

@@ -84,7 +84,7 @@ static async Task ReadsSealedSnapshot()
     Check(first.SourceSha256 == sha256 && fixture.Hash() == sha256, "Source hash was not preserved");
     Check(first.SourceEncoding == "UTF-16le", "SQLite encoding is missing");
     Check(first.Modules.Select(module => (module.Name, module.Version)).SequenceEqual(
-        new[] { ("foundation", 1), ("counter", 1), ("adjustment", 1), ("local-entry", 35) }), "Module projection changed");
+        new[] { ("foundation", 1), ("counter", 1), ("adjustment", 1), ("local-entry", 36) }), "Module projection changed");
     Check(first.Tables.Count == 17, "Business table count changed");
     Check(first.Tables.SequenceEqual(repeated.Tables), "Table facts were not deterministic");
     Check(first.LocalEntry is { CharacterIdHighWater: 321, MaxCharacterId: 7, PetSerialNext: 1, AssetUidCount: 1 },
@@ -113,7 +113,7 @@ static async Task RejectsSealAndShape()
     await Reject(fixture.Path, fixture.Hash(), "unknown_extension");
     fixture.Execute("DROP INDEX unknown_extension; UPDATE next_schema_modules SET version=34 WHERE module='local-entry'");
     await Reject(fixture.Path, fixture.Hash(), "local-entry");
-    fixture.Execute("UPDATE next_schema_modules SET version=35 WHERE module='local-entry'; INSERT INTO foundation_state VALUES('blob',X'61')");
+    fixture.Execute("UPDATE next_schema_modules SET version=36 WHERE module='local-entry'; INSERT INTO foundation_state VALUES('blob',X'61')");
     await Reject(fixture.Path, fixture.Hash(), "foundation_state.value");
     fixture.Execute("DELETE FROM foundation_state; INSERT INTO foundation_state VALUES(NULL,'a')");
     await Reject(fixture.Path, fixture.Hash(), "foundation_state.key");

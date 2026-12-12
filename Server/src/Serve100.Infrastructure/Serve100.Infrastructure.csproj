@@ -2,5 +2,9 @@
   <ItemGroup>
     <ProjectReference Include="../Serve100.Game/Serve100.Game.csproj" />
     <PackageReference Include="MySqlConnector" Version="2.6.2" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.9" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.13" />
+    <Compile Include="../../../Tool/LegacySqliteImport/PublishedSqlite/*.cs"
+             Link="Storage/Sqlite/Published/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

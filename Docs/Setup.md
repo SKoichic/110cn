@@ -6,7 +6,7 @@ Git仓库自带服务端需要的频道脚本、sk.dat和解码配置，不提�
 
 全新本地库完成 prepare/initialize、写入正式 DatabaseId 后，可执行 `dotnet <Host路径>/Serve100.Host.dll --root <运行目录> --activate-release-database` 打开首次写入。该命令沿用空库激活校验，只接受身份匹配、正式初始化且仍无业务修改的本地模块库；已有玩家库继续使用迁移和恢复流程。
 
-1. 准备 Git、.NET 10 SDK 和已确认实例身份的 MySQL 8.4。Windows BAT 入口使用系统 PowerShell 5.1，首次编译需要 NuGet 依赖。启动前按下文填写数据库配置。
+1. 准备 Git、.NET 10 SDK。默认云服和多人入口需要已确认实例身份的 MySQL 8.4；仅本机单机游玩可改用 SQLite，不必安装 MySQL。Windows BAT 入口使用系统 PowerShell 5.1，首次编译需要 NuGet 依赖。启动前按下文填写数据库配置。
 2. 准备匹配的完整客户端，DNF.exe与Script.pvf在同一目录。一键启动选择客户端后，在服务端缺少PVF时自动准备非空文件的本地副本，不限制固定大小或SHA256。仅启动服务端时也可自行将Script.pvf放到 `Server/Data/Pvf/Script.pvf`，运行[CHECK_RESOURCES.bat](../Tool/Commands/CHECK_RESOURCES.bat)确认文件存在且非空。Git检出和Git源码ZIP均不包含该文件，本仓库不提供PVF下载链接。
 3. 日常使用双击[一键启动.bat](../一键启动.bat)打开新版登录器，选择客户端后点击“启动游戏”；首次使用需要 WebView2 Runtime。使用说明见[开始使用](../开始使用.md)。只需前台服务端时用 [START_SERVER.bat](../Tool/Commands/START_SERVER.bat)。
 4. 脚本先核对资源，自动生成缺失的config/local.json；无.git的源码ZIP会建立本地源码导入快照并检查Git对象完整性，再自动编译并运行Host。已有Git仓库、配置与数据保留，本地PVF由Git忽略，不纳入源码快照。
@@ -55,6 +55,21 @@ ClientDelegatedCombatEnabled明确启用旧服本地战斗模式：客户端计�
 经验活动在本机 `Server/config/local.json` 的 `Gameplay` 中设置 `ExperienceMultiplier`，例如10开启十倍、1恢复普通经验。只修改该字段并保留原配置，重启服务端后生效；支持1～100的整数，没有自动结束时间。活动计算、封顶及历史领取边界见[成长规则](Modules/Skills.md#经验与疲劳)。启动日志 `LocalExperienceEventConfigured` 记录实际倍率与已启用经验来源。
 
 以 [local.example.json](../Server/config/local.example.json) 为模板，在本机配置 `Storage.MySql.Database`、`ServerUuid` 和 `DatabaseId`。分别由模板中的两个环境变量提供运行与维护连接。前者只授予业务所需权限，后者用于明确的结构准备和维护操作。连接配置中的实例 UUID、schema 和库内逻辑 ID 必须匹配。
+
+仅本机单机、本地账号入口时，可在 `config/local.json` 覆盖：
+
+```json
+{
+  "Storage": {
+    "Provider": "Sqlite",
+    "Sqlite": {
+      "Path": "saves/standalone.sqlite"
+    }
+  }
+}
+```
+
+该模式启动时自动建库并升级结构，存档就是这一个 SQLite 文件。停服用日常关闭入口，确认进程退出后再复制 `saves/standalone.sqlite`。云服、网关登录和直连 TLS 仍必须使用 MySQL。公会、拍卖、团本账本及部分 110CN 扩展进度尚未写入 SQLite，相关操作会拒绝而不是丢档。
 
 新服需先准备空 schema，再执行发布说明中的准备和初始化步骤。现有存档按迁移计划封存、转换和核对后使用。两种流程都在激活门禁打开后启动 Host。个人配置、凭据、数据库、备份和运行日志保存在本机授权目录。参见[发布入口](PublishedReadme.md)、[存储合同](Modules/Storage.md)和[迁移计划](Plans/2026-11-10-mysql/PLAN.md)。
 

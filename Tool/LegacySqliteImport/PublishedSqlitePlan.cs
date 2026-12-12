@@ -5,7 +5,7 @@ namespace Serve100.Infrastructure.Storage;
 internal static partial class SqliteSchemaMigrations
 {
     private static readonly (string Name, int Version)[] SnapshotVersions =
-        [("foundation", 1), ("counter", 1), ("adjustment", 1), ("local-entry", 35)];
+        [("foundation", 1), ("counter", 1), ("adjustment", 1), ("local-entry", 36)];
 
     internal static (IReadOnlyList<(string Name, int Version)> Modules, string[] BusinessTables) InspectSealedSnapshot(
         SqliteConnection db, SqliteTransaction transaction)

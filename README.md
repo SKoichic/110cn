@@ -12,7 +12,7 @@
 - **军团本与攻坚战**：**幽暗岛**、大魔法师的次元回廊、机械崛起：开战、失落之地：伊斯大陆、**机械崛起：巴卡尔攻坚战**（含 12 人团本流程与组队 P2P / 中继连接仲裁），同时兼容流放者山脉、黑鸦之境、希洛克、奥兹玛、未央幻境等经典玩法。
 - **社交与经济系统**：公会系统（大厅/训练/排行/红包）、拍卖行、跨账号邮寄、面对面交易、好友系统、宠物养成与变装、商城时装/礼包/契约等完整闭环。
 
-当前详细功能验收范围见[功能状态](Docs/Features.md)；云服登录器与多账号适配的独立构建、初始化和验证边界见[云服登录器](CloudLauncher/README.md)。账号凭据和游戏存档统一使用一个 MySQL 数据库。
+当前详细功能验收范围见[功能状态](Docs/Features.md)；云服登录器与多账号适配的独立构建、初始化和验证边界见[云服登录器](CloudLauncher/README.md)。云服账号凭据和游戏存档统一使用一个 MySQL 数据库；本机单机本地账号可改用 SQLite 文件存档，见[存储](Docs/Modules/Storage.md)。
 
 ## 使用说明与免责声明
 
@@ -36,7 +36,7 @@
 
 ### 110CN 快速构建（服务端 + 零注入登录器）
 
-需要 Windows x64（构建登录器）、.NET 10 SDK、PowerShell 5.1+、MySQL 8.4，以及匹配的 **DNF 110 级幽暗岛完整客户端**与 `Script.pvf`（Git 仓库不提供 `Script.pvf`）：
+需要 Windows x64（构建登录器）、.NET 10 SDK、PowerShell 5.1+，以及匹配的 **DNF 110 级幽暗岛完整客户端**与 `Script.pvf`（Git 仓库不提供 `Script.pvf`）。云服登录需要 MySQL 8.4；仅本机单机游玩可在 `config/local.json` 把 `Storage.Provider` 设为 `Sqlite`，不必安装 MySQL：
 
 ```powershell
 # 同时发布 110CN 登录器 (Launcher110) 与 Linux x64 服务端/网关 (CloudServer110)

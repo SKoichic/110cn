@@ -7,7 +7,7 @@ namespace Serve100.Infrastructure.Storage;
 public sealed partial class SqliteStateStore : IStateStore, ICounterStore, ILocalEntryStore
 {
     private readonly string _connectionString;
-    private readonly ILocalAssetCarryPolicy? _currentCarryPolicy;
+    private ILocalAssetCarryPolicy? _currentCarryPolicy;
     private ILocalItemTemplates? _weaponTemplates;
     public void BindWeaponTemplates(ILocalItemTemplates templates)
     {
@@ -50,6 +50,19 @@ public sealed partial class SqliteStateStore : IStateStore, ICounterStore, ILoca
         using var db = new SqliteConnection(_connectionString); await db.OpenAsync(cancellationToken);
         await SqliteSchemaMigrations.InitializeAsync(db, NextSchemaModule.Foundation, cancellationToken);
     }
+    public void BindAssetCarryPolicy(ILocalAssetCarryPolicy policy)
+    {
+        ArgumentNullException.ThrowIfNull(policy);
+        var prior=Interlocked.CompareExchange(ref _currentCarryPolicy,policy,null);
+        if(prior is not null && !ReferenceEquals(prior,policy))throw new InvalidOperationException("Carry policy is already bound");
+    }
+    public async Task CheckpointAsync(CancellationToken cancellationToken)
+    {
+        using var db=new SqliteConnection(_connectionString);await db.OpenAsync(cancellationToken);
+        using var command=db.CreateCommand();command.CommandText="PRAGMA wal_checkpoint(TRUNCATE);";
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+    public string DatabasePath => new SqliteConnectionStringBuilder(_connectionString).DataSource;
     public async Task WriteBatchAsync(IReadOnlyList<StateValue> values, CancellationToken cancellationToken)
     {
         using var db = new SqliteConnection(_connectionString); await db.OpenAsync(cancellationToken);

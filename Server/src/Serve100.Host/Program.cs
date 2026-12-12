@@ -153,11 +153,26 @@ public static partial class Program
                 TaskScheduler.UnobservedTaskException+=unobservedHandler;
             }
             builder.Logging.AddProvider(runtimeLog!);
-            var database = MySqlRuntimeConfiguration.Load(effective.Settings);
-            if (storageProof is { } expectedStorage && database.DatabaseId != expectedStorage.DatabaseId)
-                throw new InvalidOperationException("The configured MySQL logical database differs from the reviewed backup.");
-            var testDatabase = testModules.CounterEnabled ? MySqlRuntimeConfiguration.Load(effective.Settings, test: true) : null;
-            if (testDatabase is not null)
+            bool sqliteMode = SqliteRuntimeConfiguration.IsEnabled(effective.Settings);
+            SqliteRuntimeConfiguration? sqlite = null;
+            MySqlRuntimeConfiguration? database = null;
+            Guid storageId;
+            if (sqliteMode)
+            {
+                SqliteRuntimeConfiguration.RequireStandalone(cloudEnabled, directEnabled, gameplay, testModules,
+                    storageProof is not null, activationMarkerSha256 is not null);
+                sqlite = SqliteRuntimeConfiguration.Load(effective.Settings, root);
+                storageId = sqlite.DatabaseId;
+            }
+            else
+            {
+                database = MySqlRuntimeConfiguration.Load(effective.Settings);
+                if (storageProof is { } expectedStorage && database.DatabaseId != expectedStorage.DatabaseId)
+                    throw new InvalidOperationException("The configured MySQL logical database differs from the reviewed backup.");
+                storageId = database.DatabaseId;
+            }
+            var testDatabase = !sqliteMode && testModules.CounterEnabled ? MySqlRuntimeConfiguration.Load(effective.Settings, test: true) : null;
+            if (testDatabase is not null && database is not null)
                 MySqlRuntimeConfiguration.RequireSeparateTestDatabase(database, testDatabase);
             MySqlFirstWriterProof? firstWriter = null;
             if (activationMarkerSha256 is not null)
@@ -166,16 +181,22 @@ public static partial class Program
                 string hostAssemblySha256 = Convert.ToHexString(await SHA256.HashDataAsync(hostAssembly));
                 firstWriter = new(activationMarkerSha256, hostAssemblySha256, pvfSha256);
             }
-            await using var databaseLease = await database.AcquireAsync(
-                cloudEnabled ? CloudAccountSchema.Manifest : gameplay.LocalAccountEnabled ? "foundation,local-entry" : "foundation",
-                default, storageProof?.Generation, firstWriter);
-            await using var testDatabaseLease = testDatabase is null ? null : await testDatabase.AcquireAsync(
-                testModules.SharedBoundaryEnabled ? "foundation,counter,adjustment" : "foundation,counter", default);
+            MySqlWriteLease? databaseLease = null;
+            MySqlWriteLease? testDatabaseLease = null;
+            try
+            {
+            if (database is not null)
+                databaseLease = await database.AcquireAsync(
+                    cloudEnabled ? CloudAccountSchema.Manifest : gameplay.LocalAccountEnabled ? "foundation,local-entry" : "foundation",
+                    default, storageProof?.Generation, firstWriter);
+            if (testDatabase is not null)
+                testDatabaseLease = await testDatabase.AcquireAsync(
+                    testModules.SharedBoundaryEnabled ? "foundation,counter,adjustment" : "foundation,counter", default);
             string pvf=effective.PvfPath,probe=effective.PvfProbe;
             if(File.Exists(stop)) File.Delete(stop); // Owned stop request only; never touches the original service.
             builder.Services.Configure<HostOptions>(o=>o.ShutdownTimeout=TimeSpan.FromSeconds(15));
             RegisterServices(builder,options,gameplay,testModules,effective,root,pvf,probe,pvfSha256,
-                diagnostics,stop,database,databaseLease,testDatabaseLease,cloudDirectAdmission,cloudAdmission,runtimeLog!,client110DirectKey);
+                diagnostics,stop,storageId,databaseLease,testDatabaseLease,cloudDirectAdmission,cloudAdmission,runtimeLog!,client110DirectKey,sqlite);
             var host=builder.Build();Exception? primaryFailure=null;
             try
             {
@@ -258,46 +279,53 @@ public static partial class Program
                     if (bulkIds.Count > 0)
                         client110InitTemplates.Prepare(bulkIds);
                 }
-                if (achievements is not null)
-                    host.Services.GetRequiredService<MySqlStateStore>().InitializeClient110Achievements(achievements, client110InitTemplates!.Get);
-                if (advCollection is not null)
-                    host.Services.GetRequiredService<MySqlStateStore>().InitializeClient110AdventureCollection(advCollection, client110InitTemplates!.Get);
-                if (monsterCollection is not null)
-                    host.Services.GetRequiredService<MySqlStateStore>().InitializeClient110MonsterCollection(monsterCollection, client110InitTemplates!.Get);
-                if (host.Services.GetService<Client110SkinStorageCatalog>() is { } skinStorageCatalog)
+                var mysqlStore = host.Services.GetService<MySqlStateStore>();
+                if (mysqlStore is not null)
                 {
-                    skinStorageCatalog.Prepare();
-                    var skinStore = host.Services.GetRequiredService<MySqlStateStore>();
-                    skinStore.InitializeClient110SkinStorage(
-                        skinStorageCatalog, host.Services.GetService<ILocalTownRoutes>());
-                    LocalActorProjection.Client110RosterWeaponSkinsResolver = skinStore.ReadRosterWeaponSkinsAsync;
+                    if (achievements is not null)
+                        mysqlStore.InitializeClient110Achievements(achievements, client110InitTemplates!.Get);
+                    if (advCollection is not null)
+                        mysqlStore.InitializeClient110AdventureCollection(advCollection, client110InitTemplates!.Get);
+                    if (monsterCollection is not null)
+                        mysqlStore.InitializeClient110MonsterCollection(monsterCollection, client110InitTemplates!.Get);
+                    if (host.Services.GetService<Client110SkinStorageCatalog>() is { } skinStorageCatalog)
+                    {
+                        skinStorageCatalog.Prepare();
+                        mysqlStore.InitializeClient110SkinStorage(
+                            skinStorageCatalog, host.Services.GetService<ILocalTownRoutes>());
+                        LocalActorProjection.Client110RosterWeaponSkinsResolver = mysqlStore.ReadRosterWeaponSkinsAsync;
+                    }
+                    if (aradGabriel is not null)
+                        mysqlStore.InitializeAradGabriel(aradGabriel, client110InitTemplates!.Get);
+                    if (host.Services.GetService<Client110ReturnSupport>()?.Catalog is { } returnCatalog)
+                        await mysqlStore.InitializeClient110ReturnAsync(returnCatalog, cloudEnabled, default);
+                    if (host.Services.GetService<Client110CardLotterySupport>()?.Catalog is { } cardLotteryCatalog)
+                    {
+                        var templates = host.Services.GetRequiredService<LocalPvfItemTemplates>();
+                        var commerce = host.Services.GetService<LocalCommerceCatalog>();
+                        uint[] lotteryBoxes =
+                        [
+                            490713543u, 490713544u, 490713545u, 490713546u,
+                            490713782u, 490713783u, 490713784u, 490713785u,
+                            490713646u, 490713702u
+                        ];
+                        commerce?.PrepareGiftBoxes(lotteryBoxes, templates);
+                        mysqlStore.SetClient110CardLotteryCatalog(cardLotteryCatalog);
+                    }
+                    if (host.Services.GetService<Client110ExchangePaymentItemSupport>()?.Catalog is { } exchangePaymentItemCatalog)
+                        mysqlStore.SetClient110ExchangePaymentItemCatalog(exchangePaymentItemCatalog);
+                    if (host.Services.GetService<Client110MainMissionSupport>()?.Catalog is { } mainMission)
+                    {
+                        var monsterCatalog = host.Services.GetService<LocalDungeonDropCatalog>();
+                        mysqlStore.InitializeClient110MainMission(mainMission,
+                            monsterCatalog is null ? null : monsterCatalog.IsNamedMonster);
+                    }
                 }
-                if (aradGabriel is not null)
-                    host.Services.GetRequiredService<MySqlStateStore>().InitializeAradGabriel(aradGabriel, client110InitTemplates!.Get);
-                if (host.Services.GetService<Client110ReturnSupport>()?.Catalog is { } returnCatalog)
-                    await host.Services.GetRequiredService<MySqlStateStore>().InitializeClient110ReturnAsync(returnCatalog, cloudEnabled, default);
-                if (host.Services.GetService<Client110CardLotterySupport>()?.Catalog is { } cardLotteryCatalog)
+                else if (host.Services.GetService<Client110SkinStorageCatalog>() is { } sqliteSkinCatalog)
                 {
-                    var templates = host.Services.GetRequiredService<LocalPvfItemTemplates>();
-                    var commerce = host.Services.GetService<LocalCommerceCatalog>();
-                    uint[] lotteryBoxes =
-                    [
-                        490713543u, 490713544u, 490713545u, 490713546u,
-                        490713782u, 490713783u, 490713784u, 490713785u,
-                        490713646u, 490713702u
-                    ];
-                    commerce?.PrepareGiftBoxes(lotteryBoxes, templates);
-                    host.Services.GetRequiredService<MySqlStateStore>().SetClient110CardLotteryCatalog(cardLotteryCatalog);
-                }
-                if (host.Services.GetService<Client110ExchangePaymentItemSupport>()?.Catalog is { } exchangePaymentItemCatalog)
-                {
-                    host.Services.GetRequiredService<MySqlStateStore>().SetClient110ExchangePaymentItemCatalog(exchangePaymentItemCatalog);
-                }
-                if (host.Services.GetService<Client110MainMissionSupport>()?.Catalog is { } mainMission)
-                {
-                    var monsterCatalog = host.Services.GetService<LocalDungeonDropCatalog>();
-                    host.Services.GetRequiredService<MySqlStateStore>().InitializeClient110MainMission(mainMission,
-                        monsterCatalog is null ? null : monsterCatalog.IsNamedMonster);
+                    sqliteSkinCatalog.Prepare();
+                    if (host.Services.GetService<IClient110SkinStorageStore>() is { } sqliteSkinStore)
+                        LocalActorProjection.Client110RosterWeaponSkinsResolver = sqliteSkinStore.ReadRosterWeaponSkinsAsync;
                 }
                 await host.StartAsync();
                 if(gameplay.LocalAccountEnabled)
@@ -309,6 +337,12 @@ public static partial class Program
             }
             catch(Exception error){primaryFailure=error;throw;}
             finally{await DisposeHostAsync(host,runtimeLog!,primaryFailure);}
+            }
+            finally
+            {
+                if (testDatabaseLease is not null) await testDatabaseLease.DisposeAsync();
+                if (databaseLease is not null) await databaseLease.DisposeAsync();
+            }
             await runtimeLog!.DisposeAsync();return 0;
         }
         catch(Exception ex) { if(runtimeLog!=null)WriteFatal(runtimeLog,ex,"Main.StartupOrShutdownFailed");Console.Error.WriteLine(System.Text.Json.JsonSerializer.Serialize(new {Outcome="StartupOrShutdownFailed",RunId=runtimeLog?.RunId,Error=ex.ToString()}));return 1; }
@@ -326,15 +360,23 @@ public static partial class Program
     }
     private static async Task RecoverRaidStartupAsync(IServiceProvider services,CancellationToken token)
     {
-        var store=(MySqlStateStore)services.GetRequiredService<ILocalRaidRewardStore>();
-        var result=await store.RecoverSharedRaidAttemptsAsync(token);
-        await services.GetRequiredService<LocalRaidBiddingCoordinator>().RecoverStartupAsync(token);
-        var biddingPolicy=services.GetRequiredService<LocalEntryOptions>().RaidBiddingPolicy();
-        services.GetRequiredService<ILogger<FoundationService>>().LogInformation(
-            "RaidBiddingPolicyConfigured NewAuctionsEnabled={Enabled} DividendPolicy={Policy} ExistingEntitlements=DurableFrozenPolicy NativeUI=NOT_OBSERVED",
-            biddingPolicy is not null,biddingPolicy?.ToString()??"UNCONFIGURED");
-        services.GetRequiredService<ILogger<FoundationService>>().LogInformation(
-            "RaidRuntimeRecovered Policy={Policy} Lease={Lease} Raids={Raids} Members={Members}",result.Policy,result.LeaseId,result.Raids,result.Members);
+        if (services.GetRequiredService<ILocalRaidRewardStore>() is MySqlStateStore store)
+        {
+            var result=await store.RecoverSharedRaidAttemptsAsync(token);
+            await services.GetRequiredService<LocalRaidBiddingCoordinator>().RecoverStartupAsync(token);
+            var biddingPolicy=services.GetRequiredService<LocalEntryOptions>().RaidBiddingPolicy();
+            services.GetRequiredService<ILogger<FoundationService>>().LogInformation(
+                "RaidBiddingPolicyConfigured NewAuctionsEnabled={Enabled} DividendPolicy={Policy} ExistingEntitlements=DurableFrozenPolicy NativeUI=NOT_OBSERVED",
+                biddingPolicy is not null,biddingPolicy?.ToString()??"UNCONFIGURED");
+            services.GetRequiredService<ILogger<FoundationService>>().LogInformation(
+                "RaidRuntimeRecovered Policy={Policy} Lease={Lease} Raids={Raids} Members={Members}",result.Policy,result.LeaseId,result.Raids,result.Members);
+        }
+        else
+        {
+            await services.GetRequiredService<LocalRaidBiddingCoordinator>().RecoverStartupAsync(token);
+            services.GetRequiredService<ILogger<FoundationService>>().LogInformation(
+                "SqliteStandaloneRaidRecoverySkipped DurableRaidLedgers=unavailable ClientUI=NOT_OBSERVED");
+        }
         services.GetRequiredService<ILogger<FoundationService>>().LogInformation(
             "RaidResourcesPrepared Types={Types} Layouts={Layouts} PvfReadonly=true ClientUI=NOT_OBSERVED",
             services.GetRequiredService<LocalRaidResourceCatalog>().Definitions.Length,

@@ -5,7 +5,8 @@ using Serve100.Game;
 
 namespace Serve100.Infrastructure.Storage;
 
-public sealed partial class SqliteStateStore : ILocalAssetsStore
+public sealed partial class SqliteStateStore : ILocalAssetsStore, ILocalAradStore, ILocalMileageStore,
+    ILocalAuraEmblemMoveStore, ILocalEpicDesignStore, ILocalBackgroundStore
 {
     public async Task<LocalAssetsSnapshot> ReadAssetsAsync(LocalAccountSnapshot expected,CancellationToken token)
     {

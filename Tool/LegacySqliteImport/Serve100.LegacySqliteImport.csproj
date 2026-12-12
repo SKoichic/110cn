@@ -13,6 +13,7 @@
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.13" />
     <Compile Include="../../Server/src/Serve100.Infrastructure/Storage/LegacyGmIntentFacts.cs;
                       ../../Server/src/Serve100.Infrastructure/Storage/LegacyGmReviewedProof.cs;
+                      ../../Server/src/Serve100.Infrastructure/Storage/MySqlMailboxReadJson.cs;
                       ../../Server/src/Serve100.Infrastructure/Storage/MySqlConnectionFactory.cs;
                       ../../Server/src/Serve100.Infrastructure/Storage/MySqlAuctionIndex.cs;
                       ../../Server/src/Serve100.Infrastructure/Storage/MySqlReleaseInitialization.cs;

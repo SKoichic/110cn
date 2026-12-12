@@ -180,6 +180,8 @@ internal sealed class FoundationService(TcpServer server,IStateStore store,IReso
             },cancellationToken);
             var existingIdsTask=localStore is MySqlStateStore mysqlForIds
                 ?Task.Run(async ()=>(await mysqlForIds.ReadOwnedItemTemplateIdsAsync(cancellationToken)).ToArray(),cancellationToken)
+                :localStore is SqliteStateStore sqliteForIds
+                ?Task.Run(async ()=>(await sqliteForIds.ReadOwnedItemTemplateIdsAsync(cancellationToken)).ToArray(),cancellationToken)
                 :Task.FromResult(Array.Empty<uint>());
             var expertJobsTask=expertJobs is null?Task.CompletedTask:Task.Run(()=>
             {
@@ -612,6 +614,12 @@ internal sealed class FoundationService(TcpServer server,IStateStore store,IReso
             // these totals overlap and are never wall-time stage measurements.
             log.LogInformation("StartupMetadataWork PriceWorkerMilliseconds={PriceWorkerMilliseconds} QualityWorkerMilliseconds={QualityWorkerMilliseconds} MailWorkerMilliseconds={MailWorkerMilliseconds}",
                 Math.Round(metadata.PriceWorkerMilliseconds,2),Math.Round(metadata.QualityWorkerMilliseconds,2),Math.Round(metadata.MailWorkerMilliseconds,2));
+            if(localStore is SqliteStateStore sqliteStorage)
+            {
+                sqliteStorage.BindWeaponTemplates(items);
+                sqliteStorage.BindBattlePassDefinition(commerce.BattlePass);
+                if(mailPolicy is not null) sqliteStorage.BindAssetCarryPolicy(mailPolicy);
+            }
             if(localStore is MySqlStateStore storage)
             {
                 storage.BindWeaponTemplates(items);
@@ -886,6 +894,8 @@ internal sealed class FoundationService(TcpServer server,IStateStore store,IReso
         _watchStop.Cancel();
         await Task.WhenAll(_watch,_postListenWarmup);
         await server.StopAsync();
+        if(store is SqliteStateStore sqliteStore)
+            await sqliteStore.CheckpointAsync(cancellationToken);
         File.Delete(ClientLaunchPreparation.ReadyPath(root));
         _watchStop.Dispose();
         _storageWatchFailure?.Throw();

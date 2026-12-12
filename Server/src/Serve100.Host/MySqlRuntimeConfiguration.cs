@@ -38,7 +38,9 @@ internal sealed record MySqlRuntimeConfiguration(MySqlConnectionFactory Factory,
     public static Guid OperatorDatabaseId(string root, string? expected = null)
     {
         using var configuration = EffectiveConfiguration.Load(root);
-        Guid configured = ReadDatabaseId(SelectSettings(configuration.Settings, test: false));
+        Guid configured = SqliteRuntimeConfiguration.IsEnabled(configuration.Settings)
+            ? SqliteRuntimeConfiguration.Load(configuration.Settings, configuration.Root).DatabaseId
+            : ReadDatabaseId(SelectSettings(configuration.Settings, test: false));
         if (expected is not null && (!Guid.TryParseExact(expected, "D", out Guid id) || id != configured))
             throw new InvalidOperationException("GM 角色名单对应的逻辑库已变化，请保留原请求并重新读取角色。");
         return configured;

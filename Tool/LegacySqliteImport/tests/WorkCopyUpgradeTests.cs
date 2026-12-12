@@ -26,7 +26,7 @@ internal static class WorkCopyUpgradeTests
         var report = await SourceWorkCopyUpgrade.UpgradeAsync(files.Source, sha256, files.Destination, default);
         Check(report.SourceSha256 == sha256 && Hash(files.Source) == sha256, "Original seal changed");
         Check(report.SourceModules.Contains(new SourceModulePlan("local-entry", 31)), "Original marker was lost");
-        Check(report.Plan.Modules.Contains(new SourceModulePlan("local-entry", 35)), "Published chain did not finish");
+        Check(report.Plan.Modules.Contains(new SourceModulePlan("local-entry", 36)), "Published chain did not finish");
         Check(report.Plan.SourceSha256 == Hash(files.Destination), "Published work copy hash differs");
         SourceSnapshotSealTests.CheckPrivateFile(files.Destination);
         string repeatedPath = Path.Combine(Path.GetDirectoryName(files.Destination)!, "repeated work copy 雪.db");
@@ -57,7 +57,7 @@ internal static class WorkCopyUpgradeTests
         string sha256 = Hash(files.Source);
         var report = await SourceWorkCopyUpgrade.UpgradeAsync(files.Source, sha256, files.Destination, default);
         Check(report.SourceModules.SequenceEqual([new SourceModulePlan("local-entry", 3)]), "Original modules changed");
-        Check(report.Plan.Modules.SequenceEqual([new SourceModulePlan("foundation", 1), new SourceModulePlan("local-entry", 35)]),
+        Check(report.Plan.Modules.SequenceEqual([new SourceModulePlan("foundation", 1), new SourceModulePlan("local-entry", 36)]),
             "Unexpected module was installed");
         Check(report.Plan.LocalEntry is { AssetUidCount: 1 }, "Legacy weapon identity was lost");
         Check((long?)files.Read(files.Destination, "SELECT durability FROM local_weapon_assets WHERE character_id=7") == 7,

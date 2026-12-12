@@ -12,8 +12,9 @@
              Link="Fixtures/MySqlTestDatabase.cs" />
     <Compile Include="../../../Server/tests/Serve100.Tests/Check.cs"
              Link="Fixtures/Check.cs" />
-    <Compile Include="../../../Server/tests/Serve100.Tests/LegacySqlite/HistoricalLocalDatabaseFixture.cs;
-                      ../../../Server/tests/Serve100.Tests/LegacySqlite/SqliteStateStore*.cs"
+    <Compile Include="../../../Server/tests/Serve100.Tests/LegacySqlite/HistoricalLocalDatabaseFixture.cs"
+             Link="Fixtures/LegacySqlite/HistoricalLocalDatabaseFixture.cs" />
+    <Compile Include="../../../Server/src/Serve100.Infrastructure/Storage/Sqlite/SqliteStateStore*.cs"
              Link="Fixtures/LegacySqlite/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

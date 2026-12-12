@@ -2,7 +2,7 @@
 
 本页记录已发布 SQLite 版本的结构、事务和性能证据，供离线导入和兼容性回归查阅。当前服务端存储合同见[存储与事务](Storage.md)。
 
-历史实现保存在[回归夹具](../../Server/tests/Serve100.Tests/LegacySqlite/SqliteStateStore.cs)和[旧库升级链](../../Tool/LegacySqliteImport/PublishedSqlite/SqliteSchemaMigrations.cs)。
+当前单机运行实现与历史回归共用[SqliteStateStore](../../Server/src/Serve100.Infrastructure/Storage/Sqlite/SqliteStateStore.cs)和[旧库升级链](../../Tool/LegacySqliteImport/PublishedSqlite/SqliteSchemaMigrations.cs)。
 
 角色表维护账号、职业、等级、资源hash、属性、位置、revision及返回点；账号owner/epoch约束写入。五个return字段要么全空，要么完整有效。选角归位由Game根据只读城镇资源规划房间与地区出口；entry prepared事务允许同时保存房间位置与完整返回点，或在已处于38/1时仅规范返回点并保持房间内位置和状态。仅允许选角阶段、单次revision递增及位置/返回字段变化，其他角色事实保持一致；不增加schema或另开玩家库修复事务。账号接管时旧owner不能覆盖新会话数据。
 
@@ -13,6 +13,8 @@
 ## 提交与并发
 
 schema35给账号追加`hotkeys` BLOB，默认空（未保存），长度小于1400且强制BLOB类型。升级仅加列，保留原账号、角色、游戏选项、资产与收据；正式198保存只接纳1～1399字节。它由原LocalEntry prepared事务写入并随账号快照读取，不另建owner或后台写入器。v34升级失败整体回滚，重开不清除已保存设置；旧程序不可直接打开v35库，回退须配套升级前一致备份。
+
+schema36把`local_entry_characters.job` CHECK 从 0～15 扩到 0～16，与 110CN 弓箭手入口一致。升级在同一事务重建角色主表并保留原 ID、完整列值、自增高水位及附属索引/触发器；失败或取消整体回滚。v35 库初始化后自动升到 v36。
 
 
 schema29新增账号`character_slot_expansion`（0..68，旧账号默认0），将角色`storage_slot`约束从0..31扩到0..99。角色主表在同一事务按原名重建，原ID、完整列值、自增高水位、附属索引/触发器及外部视图保留；子表NO ACTION外键只在迁移中延迟，恢复后执行foreign_key_check。外部CASCADE/SET NULL等删除动作明确拒绝，避免重建引发数据变化。购买仍经账号服务专用proof重算全购物车，在同一事务扣费及保存新增数；普通玩法写入不能伪造扩容。迁移不消费旧背包扩展券、不补造历史购买。
@@ -25,7 +27,7 @@ prepared write持有实际连接/事务，提供Proposed状态；GameSession在�
 
 业务用例的共同不变量复用一个外层连接/事务，内层Infrastructure操作参与原事务，不另开写连接、不内部提交/回滚；Game不直接持SQLite对象。扣费、资产、进度及一次性资格属于同一业务时共同提交，不在成功回复后补写。只修改本业务字段，保留其他模块的持久化事实。
 
-保存既有角色Gameplay时，[序列化边界](../../Server/tests/Serve100.Tests/LegacySqlite/SqliteStateStore.GameplayJson.cs)在已完成owner/epoch/revision核对的同一连接与事务内读取当前JSON。当前类型拥有的根字段按新快照整体替换，包括空字典及因null而省略的可选状态；未识别的顶层字段作为不透明JSON保留，支持对象、数组、字符串、布尔、null及大整数，不重新解释其业务含义。不能递归合并旧的已知对象，否则可能恢复已移除的任务条目或旧领取状态。此规则覆盖资产/奖励保存、到达范围推进、宠物退出冻结、更名及玩家邮件收件方保存；建角仍序列化新角色默认值。未知字段不进入第二套会话状态，也没有独立写事务。这里仅保留顶层扩展，已知对象内部继续按各模块既有typed合同保存，不表示任意未知玩法已受支持。
+保存既有角色Gameplay时，[序列化边界](../../Server/src/Serve100.Infrastructure/Storage/Sqlite/SqliteStateStore.GameplayJson.cs)在已完成owner/epoch/revision核对的同一连接与事务内读取当前JSON。当前类型拥有的根字段按新快照整体替换，包括空字典及因null而省略的可选状态；未识别的顶层字段作为不透明JSON保留，支持对象、数组、字符串、布尔、null及大整数，不重新解释其业务含义。不能递归合并旧的已知对象，否则可能恢复已移除的任务条目或旧领取状态。此规则覆盖资产/奖励保存、到达范围推进、宠物退出冻结、更名及玩家邮件收件方保存；建角仍序列化新角色默认值。未知字段不进入第二套会话状态，也没有独立写事务。这里仅保留顶层扩展，已知对象内部继续按各模块既有typed合同保存，不表示任意未知玩法已受支持。
 
 当前LocalEntry连接关闭连接池、开启外键；识别并升级合法数据库后启用 WAL，保留 FULL 同步提交，等待超时为2秒；这不是请求总延迟预算。读快照使用deferred事务，仍核对owner/epoch；`PrepareSaveAsync`会写账号行，当前没有全面的零变化免writer保证。新增纯读/零变化路径不得隐式建行、保存或申请无用writer，资格校验及模块回复保持有效。SQLite单writer、自锁、快照规划复验、发送隔离和测量要求见[并发、事务与响应延迟](../ConcurrencyAndLatency.md)。
 
@@ -139,6 +141,6 @@ LocalEntry v32 在同一升级事务按原角色 ID 将旧 receipts_json 逐字�
 
 玩法 JSON 的解析同样只有每个存储实例一份不可变备忘，源文本最多 512 Ki 个 UTF-16 字符（约 1 MiB）及对应解析值；实际 SQL 文本逐字符相同、资源目录引用相同才复用，超限完整解析且不保留。序列化时的备忘可以先于提交产生，但之后每次读取仍比较数据库真实文本；放弃、回滚、同长度外部改写及触发器篡改不能借此发布旧值。没有预留资产时不重复克隆空邮箱映射；完整账号比较仅在已比较过完全相同的 Selected 对象时省去第二次角色列表比较，不按角色 ID 推断相等。
 
-已发布的 LocalEntry v35（`hotkeys` BLOB）由 foundation 首次检查和 LocalEntry 初始化共同识别；v34 及支持的更早结构在初始化时沿原有事务链自动升到 v35。已处于 v35 的账号、角色、任务、资产和永久回执不重写或重建。迁移失败或取消保持原库完整；更高的未知模块版本明确显示实际版本和本构建支持范围，要求使用匹配源码，不自动降低版本标记或清库。该兼容范围只覆盖已发布且结构核验一致的数据库，不以相同版本号接纳不同分支的未知结构。
+已发布的 LocalEntry 当前为 v36：v35 给账号追加 `hotkeys` BLOB，v36 把角色职业 CHECK 从 0～15 扩到 0～16。foundation 首次检查和 LocalEntry 初始化共同识别该链；v35 及支持的更早结构在初始化时沿原有事务链自动升到 v36。已处于当前版本的账号、角色、任务、资产和永久回执不重写或重建。迁移失败或取消保持原库完整；更高的未知模块版本明确显示实际版本和本构建支持范围，要求使用匹配源码，不自动降低版本标记或清库。该兼容范围只覆盖已发布且结构核验一致的数据库，不以相同版本号接纳不同分支的未知结构。旧程序不能直接打开 v36 库，回退须配套升级前一致备份。
 
 历史未初始化的 Gameplay（例如旧库 `{}`）可以不含 Progression，读取和升级保留这种未初始化事实，不制造等级、任务或奖励进度。已标记 Initialized 的资料缺失 Progression 仍按损坏数据明确拒绝。

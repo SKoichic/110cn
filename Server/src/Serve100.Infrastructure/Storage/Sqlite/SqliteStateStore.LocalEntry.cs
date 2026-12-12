@@ -60,7 +60,7 @@ public sealed partial class SqliteStateStore
     public async ValueTask<IPreparedLocalEntryWrite> PrepareCreateAsync(LocalAccountSnapshot expected,string name,
         LocalCharacterTemplate template,uint created,CancellationToken token)
     {
-        if(!LocalEntryRules.ValidName(name) || template.Job>15)throw new ArgumentException("Invalid local character input");
+        if(!LocalEntryRules.ValidName(name) || template.Job>16)throw new ArgumentException("Invalid local character input");
         if(template.Gameplay.CharacterRename is not null)throw new InvalidDataException("Character creation cannot grant rename entitlement");
         SqliteConnection? db=null;SqliteTransaction? transaction=null;
         try

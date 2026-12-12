@@ -1,206 +1,297 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>DNF 110CN · 本地登录器</title>
-  <link rel="stylesheet" href="launcher.css" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>地下城与勇士 · 110 级幽暗岛</title>
+  <link rel="stylesheet" href="launcher.css">
+  <script src="launcher.js" defer></script>
 </head>
 <body>
-  <div id="stage">
-    <div id="drag-region" class="drag-region"></div>
+<main id="stage" data-panel="play">
+  <div class="wallpaper" aria-hidden="true"></div>
+  <div class="vignette" aria-hidden="true"></div>
+  <div id="drag-region" aria-hidden="true"></div>
 
-    <header class="topbar">
-      <div class="brand">
-        <img class="brand-logo" src="assets/app-logo-login-mqasHnSv.png" alt="DNF" />
-        <div class="brand-text">
-          <strong>地下城与勇士 · 110CN 幽暗岛</strong>
-          <span id="about-version">本地单机登录器</span>
-        </div>
+  <header class="topbar">
+    <div class="brand"><img src="assets/dnf-logo.png" alt="地下城与勇士"><span class="brand-tag">110 级 · 幽暗岛</span></div>
+    <div class="window-controls">
+      <button class="community-pill" id="community-button" data-open="help" title="查看本地使用说明">使用帮助</button>
+      <button data-open="tools" data-tab="records" title="运行记录" aria-label="运行记录"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></button>
+      <button data-open="system" title="系统设置" aria-label="系统设置"><svg viewBox="0 0 24 24"><path d="m9 3-.6 2.5-2 .9-2.3-.7-2 3.5L4 11v2l-1.9 1.8 2 3.5 2.3-.7 2 .9L9 21h4l.6-2.5 2-.9 2.3.7 2-3.5L18 13v-2l1.9-1.8-2-3.5-2.3.7-2-.9L13 3z"/><circle cx="11" cy="12" r="3"/></svg></button>
+      <button class="update-notice" id="update-notice" data-open="system" data-tab="update" hidden></button>
+      <span class="separator"></span>
+      <button data-action="minimize" title="最小化" aria-label="最小化"><svg viewBox="0 0 24 24"><path d="M5 16h14"/></svg></button>
+      <button class="close" data-action="close" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+  </header>
+
+  <section class="news-panel" aria-label="动态与指南">
+    <div class="banner" id="banner" role="group" aria-roledescription="轮播" aria-label="精彩内容">
+      <div class="slides">
+        <article class="slide selected" data-art="ozma">
+          <span class="slide-kicker">DUNGEON &amp; FIGHTER</span>
+          <h1>幽暗岛<br>110 级冒险</h1>
+          <p>零注入直连 · 本地服务端</p>
+        </article>
+        <article class="slide" data-art="sirocco">
+          <span class="slide-kicker">DUNGEON &amp; FIGHTER</span>
+          <h1>巴卡尔攻坚战<br>机械崛起</h1>
+          <p>110 级团本 · 本地冒险</p>
+        </article>
+        <article class="slide" data-art="ascension">
+          <span class="slide-kicker">DUNGEON &amp; FIGHTER</span>
+          <h1>神界之路<br>冒险，再次启程</h1>
+          <p>110 级幽暗岛 · 本地登录器</p>
+        </article>
       </div>
-
-      <div class="chips">
-        <div id="chip-client" class="chip" title="客户端状态"><span>客户端</span><b>未选择</b></div>
-        <div id="chip-server" class="chip" title="服务端状态"><span>服务端</span><b>未运行</b></div>
-        <div id="chip-game" class="chip" title="游戏进程状态"><span>游戏</span><b>未运行</b></div>
+      <button class="banner-arrow previous" data-slide-step="-1" aria-label="上一张">‹</button>
+      <button class="banner-arrow next" data-slide-step="1" aria-label="下一张">›</button>
+      <div class="banner-dots" role="tablist" aria-label="轮播选择">
+        <button class="selected" data-slide="0" aria-label="第 1 张"></button><button data-slide="1" aria-label="第 2 张"></button><button data-slide="2" aria-label="第 3 张"></button>
       </div>
-
-      <div class="top-actions">
-        <button class="icon-btn" data-open="mods" title="MOD 管理">MOD 管理</button>
-        <button class="icon-btn" data-open="tools" title="快捷工具">快捷工具</button>
-        <button class="icon-btn" data-open="system" title="系统设置">系统设置</button>
-        <button class="win-btn" data-action="minimize" title="最小化">—</button>
-        <button class="win-btn" data-action="maximize" title="最大化">□</button>
-        <button class="win-btn close" data-action="close" title="关闭">✕</button>
+    </div>
+    <div class="news-body">
+      <div class="news-tabs" role="tablist">
+        <button class="selected" role="tab" aria-selected="true" data-news="all">综合</button>
+        <button role="tab" aria-selected="false" data-news="release">更新</button>
+        <button role="tab" aria-selected="false" data-news="guide">指南</button>
+        <span class="news-counter" id="news-counter"></span>
+        <button class="more" data-open="tools" data-tab="records" title="打开运行记录" aria-label="打开运行记录">＋</button>
       </div>
-    </header>
+      <div id="news-list" role="list"></div>
+    </div>
+  </section>
 
-    <main class="hero">
-      <section class="banner-card" id="banner">
-        <div class="slide selected">
-          <div class="slide-badge">110CN 幽暗岛 · 零注入直连</div>
-          <h1>神界 · 幽暗岛 &amp; 巴卡尔攻坚战</h1>
-          <p>原生 TCLS 共享内存启动，一键启停本地服务端与客户端，无需任何 DLL 注入。</p>
-        </div>
-        <div class="slide">
-          <div class="slide-badge">L1 资源扩展包</div>
-          <h1>内置 MOD 管理 · 一键应用与无损还原</h1>
-          <p>支持 extend\&lt;包名&gt;\ 下的图片 NPK、声音 NPK 与过场视频，自动按优先级排在 sprite.NPK 之前。</p>
-        </div>
-        <div class="banner-dots">
-          <button class="selected" data-slide="0" aria-label="第 1 页"></button>
-          <button data-slide="1" aria-label="第 2 页"></button>
-        </div>
-      </section>
-
-      <aside class="info-card">
-        <div class="info-head">
-          <span>快捷入口与状态</span>
-          <span id="server-port-tag" class="pill">端口 28001</span>
-        </div>
-        <div class="news-list">
-          <button class="news-row" data-open="mods">
-            <em class="ok">[MOD]</em>
-            <span>MOD 管理：一键启停 NPK / 视频扩展包与还原原版</span>
-            <time id="mods-pending-dot"></time>
-          </button>
-          <button class="news-row" data-open="tools">
-            <em>[服务]</em>
-            <span>服务端与客户端控制：独立启停服务端、关闭游戏</span>
-            <time>工具</time>
-          </button>
-          <button class="news-row" data-open="system">
-            <em>[设置]</em>
-            <span>目录配置：指定 110CN 客户端与 dist 服务端目录</span>
-            <time>配置</time>
-          </button>
-        </div>
-        <div class="status-box">
-          <div class="status-line">
-            <i id="server-dot" class="status-dot"></i>
-            <span id="server-summary">正在检测 110CN 本地服务端…</span>
-          </div>
-          <div class="status-sub" id="server-pack-label">服务端目录：自动探测 dist/WinServer110-*</div>
-        </div>
-      </aside>
-    </main>
-
-    <footer class="dock">
-      <div class="dock-left">
-        <button id="btn-server-toggle" class="btn secondary" data-action="server-toggle">启动服务端</button>
-        <button id="btn-game-stop" class="btn secondary" data-action="game-stop">关闭客户端</button>
-        <button class="btn secondary" data-open="mods">MOD 管理</button>
+  <section class="start-panel" aria-labelledby="start-title">
+    <div class="panel-emblem"><img src="assets/dnf-logo.png" alt=""></div>
+    <div class="panel-tabs" role="tablist">
+      <button class="selected" role="tab" aria-selected="true" data-panel-tab="play" id="start-title">开始游戏</button>
+      <button role="tab" aria-selected="false" data-panel-tab="tools">快捷工具</button>
+    </div>
+    <div class="panel-page" data-panel-page="play">
+      <button class="input-box client-box" id="client-box" data-action="choose-client" title="选择客户端">
+        <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        <span id="client-path" class="client-path">选择客户端</span><span class="client-change">更改</span>
+      </button>
+      <div class="input-box status-box" role="group" aria-label="准备状态">
+        <span class="chip" id="chip-client"><i></i>客户端<b>检查中</b></span>
+        <span class="chip" id="chip-server"><i></i>本地服务<b>检查中</b></span>
+        <span class="chip" id="chip-game"><i></i>游戏<b>未运行</b></span>
       </div>
-
-      <div class="dock-right">
-        <div class="client-picker">
-          <button id="client-box" class="client-box" data-action="choose-client" title="选择 110CN 客户端目录">
-            <small>110CN 客户端目录</small>
-            <span id="client-path">点击选择包含 DNF.exe 的目录</span>
-          </button>
-          <div id="stage-text" class="stage-text">110CN 本地模式已就绪</div>
-        </div>
-        <button id="launch" class="btn launch-btn" data-action="launch">开始游戏</button>
+      <div class="panel-options">
+        <div class="panel-links"><button data-action="recheck" id="check-files">检查文件</button><button data-open="tools" data-tab="saves">存档管理</button><button data-open="system" data-tab="extensions">MOD 管理</button></div>
+        <button data-open="help">使用帮助</button>
       </div>
-    </footer>
+      <p id="stage-text" class="stage-text" role="status"></p>
+      <button class="gold-button start-button" id="launch" data-action="launch">开始游戏</button>
+      <div class="operation" id="operation" hidden><div class="operation-track marquee"><i></i></div><span id="operation-text"></span></div>
+      <button class="community-card" id="play-community" data-open="system" data-tab="extensions" title="打开 MOD 管理">
+        <span class="community-card-main">
+          <strong>L1 资源扩展包</strong>
+          <small>图片 NPK、声音 NPK 与视频，一键应用并可以还原</small>
+        </span>
+        <span class="community-card-cta">MOD 管理 ›</span>
+      </button>
+    </div>
+    <div class="panel-page tools-grid" data-panel-page="tools" hidden>
+      <button data-open="tools" data-tab="saves"><svg viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/></svg><span>存档管理</span></button>
+      <button data-open="system" data-tab="extensions"><svg viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></svg><span>MOD 管理</span></button>
+      <button data-open="tools" data-tab="records"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>运行记录</span></button>
+      <button data-open="tools" data-tab="service"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span>本地服务</span></button>
+      <button data-open="tools" data-tab="checks"><svg viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></svg><span>启动检查</span></button>
+      <button data-action="gm" id="tool-gm"><svg viewBox="0 0 24 24"><path d="M12 3 19 6v5c0 4.5-3 8.4-7 10-4-1.6-7-5.5-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg><span>GM 控制台</span></button>
+      <button data-action="server-toggle" id="tool-server"><svg viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.4 6.4a8 8 0 1 0 11.2 0"/></svg><span id="tool-server-text">启动本地服务</span></button>
+      <button data-action="export"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M5 21h14"/></svg><span>导出诊断</span></button>
+      <button data-action="open-run"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>日志目录</span></button>
+      <button data-open="system" data-tab="update" data-player-only hidden><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg><span>版本更新</span></button>
+      <button data-action="open-community" id="tool-community"><svg viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14 21 3"/></svg><span>加入内测社区</span></button>
+      <button data-open="system"><svg viewBox="0 0 24 24"><path d="m9 3-.6 2.5-2 .9-2.3-.7-2 3.5L4 11v2l-1.9 1.8 2 3.5 2.3-.7 2 .9L9 21h4l.6-2.5 2-.9 2.3.7 2-3.5L18 13v-2l1.9-1.8-2-3.5-2.3.7-2-.9L13 3z"/><circle cx="11" cy="12" r="3"/></svg><span>系统设置</span></button>
+    </div>
+    <footer class="panel-footer"><span class="status-dot" id="server-dot"></span><span id="server-text">本地服务检查中</span><span class="divider">|</span><button id="gap-text" class="gap-link" data-open="tools" data-tab="records">运行记录</button></footer>
+  </section>
 
-    <div id="modal-layer" class="modal-layer" hidden>
-      <!-- MOD 管理 -->
-      <section id="mods-dialog" class="modal" hidden>
-        <div class="modal-head">
-          <div>
-            <h2>MOD 管理（L1 资源扩展包）</h2>
-            <p id="mods-summary">正在扫描 extend 目录…</p>
-          </div>
-          <div class="modal-head-right">
-            <span id="mods-pending-badge" class="badge warn" hidden>有未应用的变更</span>
-            <button class="win-btn" data-close>✕</button>
-          </div>
-        </div>
-        <div class="modal-toolbar">
-          <button id="mods-apply" class="btn primary" data-action="mods-apply">立即应用 MOD</button>
-          <button id="mods-restore" class="btn secondary" data-action="mods-restore">还原原版资源</button>
-          <button id="mods-open-extend" class="btn secondary" data-action="mods-open-extend">打开扩展包目录</button>
-          <button id="mods-refresh" class="btn secondary" data-action="mods-refresh">刷新列表</button>
-        </div>
-        <div id="mods-path" class="path-hint"></div>
-        <div id="mod-loose-warning" class="warn-box" hidden></div>
-        <div class="table-head">
-          <span>启用 / 名称</span>
-          <span>类型 · 优先级</span>
-          <span>包含资源</span>
-          <span>说明</span>
-        </div>
-        <div id="mod-rows" class="rows"></div>
-        <div id="mod-empty" class="empty-hint" hidden></div>
-      </section>
+  <footer class="author-credit" id="author-credit">110CN 本地登录器</footer>
+  <button class="disclaimer" id="disclaimer" data-open="help">选择客户端目录后点击开始游戏，服务端未启动时会自动拉起</button>
+  <div id="toast" role="status" hidden></div>
 
-      <!-- 系统设置 -->
-      <section id="system-dialog" class="modal small" hidden>
-        <div class="modal-head">
-          <div>
-            <h2>系统设置</h2>
-            <p>配置 110CN 客户端与已构建服务端目录</p>
-          </div>
-          <button class="win-btn" data-close>✕</button>
-        </div>
-        <div class="form-list">
-          <div class="form-row">
-            <label>110CN 客户端目录（包含 DNF.exe）</label>
-            <div class="input-group">
-              <input id="setting-client" type="text" readonly placeholder="尚未选择" />
-              <button class="btn secondary" data-action="choose-client">浏览</button>
+  <div id="modal-layer" hidden>
+    <div class="settings-modal wide" id="tools-dialog" role="dialog" aria-modal="true" aria-labelledby="tools-title" hidden>
+      <header class="settings-header"><h2 id="tools-title">冒险工具箱</h2><button class="settings-close" data-close aria-label="关闭">×</button></header>
+      <div class="settings-layout">
+        <nav class="settings-sidebar" aria-label="工具箱分页">
+
+          <button class="selected" data-tab="records">运行记录</button>
+          <button data-tab="service">本地服务</button>
+          <button data-tab="checks">启动检查</button>
+          <button data-tab="saves">存档管理</button>
+        </nav>
+        <div class="settings-content">
+          <section data-page="records">
+            <div class="report-result" id="report-result" hidden><div><strong id="report-title">诊断已导出</strong><p id="report-path"></p><small id="report-detail"></small></div><button class="panel-button" data-action="open-last-report">定位文件</button></div>
+            <div class="section-heading"><h3>运行记录</h3>
+              <div class="filters"><label><button class="switch" role="switch" aria-checked="false" data-filter="warnings"></button>只看提醒和错误</label>
+                <label><button class="switch" role="switch" aria-checked="false" data-filter="traffic"></button>显示网络明细</label></div></div>
+            <div class="data-table">
+              <div class="table-heading events"><span>时间</span><span>级别</span><span>来源</span><span>内容</span></div>
+              <div class="rows tall" id="event-rows"></div>
             </div>
-          </div>
-          <div class="form-row">
-            <label>110CN 服务端目录（包含 game\Serve100.Host.exe）</label>
-            <div class="input-group">
-              <input id="setting-server" type="text" readonly placeholder="自动探测 dist/WinServer110-*" />
-              <button class="btn secondary" data-action="browse-server">浏览</button>
+            <pre class="detail-view short" id="event-detail" tabindex="0">选中一行查看详细信息。</pre>
+            <div class="panel-actions"><button class="panel-button red" data-action="export" id="export-button">导出诊断</button><button class="panel-button" data-action="open-bundles">打开诊断目录</button></div>
+            <p class="panel-hint">遇到问题时，可导出诊断并随反馈提交。</p>
+          </section>
+          <section data-page="service" hidden>
+            <div class="section-heading"><h3>本地服务</h3><span class="setting-badge" id="server-badge">检查中</span></div>
+            <p class="path-value" id="server-summary"></p>
+            <div data-dev-only hidden>
+            <div class="data-table">
+              <div class="table-heading ports"><span>用途</span><span>地址</span><span>占用程序</span><span>连接数</span></div>
+              <div class="rows" id="port-rows"></div>
             </div>
-          </div>
-          <div class="form-row inline">
-            <div>
-              <strong>允许客户端多开</strong>
-              <small>开启后可在已有游戏进程时再次启动客户端</small>
+            <div class="section-heading"><h3>频道端点</h3><span class="setting-badge" id="channel-badge"></span></div>
+            <div class="data-table">
+              <div class="table-heading channels"><span>编号</span><span>名称</span><span>类型</span><span>地址</span><span>监听</span><span>连接数</span></div>
+              <div class="rows" id="channel-rows"></div>
             </div>
-            <button id="toggle-multiclient" class="switch" role="switch" aria-checked="false" data-setting="multiClient"></button>
-          </div>
+            <p class="panel-hint" id="channel-hint">频道表由服务端给出：每个频道一个本机回环地址，共用游戏端口；在游戏内频道列表里选择进入哪个频道。</p>
+            </div>
+            <div class="console-bar">
+              <div class="filters"><label><button class="switch" role="switch" aria-checked="false" data-filter="detail"></button>显示网络明细</label>
+                <label><button class="switch" role="switch" aria-checked="false" data-filter="key"></button>只看问题</label></div>
+              <div class="console-actions"><button class="panel-button red" data-action="server-start" id="server-start">启动本地服务</button><button class="panel-button" data-action="server-stop" id="server-stop">停止本地服务</button><button class="panel-button" data-action="open-run">打开日志目录</button><button class="panel-button" data-local="clear-output">清空显示</button></div>
+            </div>
+            <div id="output-view" class="console" tabindex="0" aria-label="服务日志"></div>
+          </section>
+          <section data-page="saves" hidden>
+            <div class="section-heading"><h3>存档管理</h3><button class="panel-button" data-action="refresh-saves">刷新列表</button></div>
+            <div class="setting-card"><div class="setting-stack"><strong id="saves-summary">本机存档</strong><p class="path-value" id="saves-path"></p><p class="path-value binding-warning" id="saves-binding" hidden></p></div><button class="text-button" data-action="choose-save" id="choose-save">选择原存档</button><button class="text-button" data-action="start-over-save" id="start-over-save" hidden>放弃旧存档并新建</button></div>
+            <div class="data-table"><div class="table-heading backups"><span>备份时间</span><span>大小</span><span>文件</span></div><div class="rows fill" id="backup-rows" role="listbox" aria-label="存档备份"></div><p class="table-empty" id="backup-empty">暂无备份，点击“备份存档”保存当前进度。</p></div>
+            <div class="panel-actions"><button class="panel-button red" data-action="backup" id="backup-button">备份存档</button><button class="panel-button" data-action="restore" id="restore-button">恢复所选备份</button><button class="panel-button" data-action="open-saves">打开存档目录</button></div>
+            <p class="panel-hint">退出游戏和本地服务后即可恢复。未选中备份时，可从文件中选择。</p>
+          </section>
+          <section data-page="checks" hidden>
+            <div class="section-heading"><h3>启动检查</h3><button class="text-button" data-action="recheck">重新检查</button></div>
+            <div class="data-table">
+              <div class="table-heading preflight"><span>项目</span><span>状态</span><span>说明</span></div>
+              <div class="rows fill" id="preflight-rows"></div>
+            </div>
+          </section>
         </div>
-      </section>
-
-      <!-- 快捷工具 -->
-      <section id="tools-dialog" class="modal small" hidden>
-        <div class="modal-head">
-          <div>
-            <h2>快捷工具</h2>
-            <p>独立控制本地服务端、客户端与日志目录</p>
-          </div>
-          <button class="win-btn" data-close>✕</button>
-        </div>
-        <div class="tool-grid">
-          <button id="tool-server-start" class="tool-card" data-action="server-start">
-            <strong>启动本地服务端</strong>
-            <span>按需拉起 MySQL 与 Serve100.Host，等待 FoundationReady</span>
-          </button>
-          <button id="tool-server-stop" class="tool-card" data-action="server-stop">
-            <strong>停止本地服务端</strong>
-            <span>通知服务端保存数据后优雅退出并回收进程</span>
-          </button>
-          <button class="tool-card" data-action="game-stop">
-            <strong>关闭当前客户端</strong>
-            <span>仅关闭所选 110CN 客户端目录的 DNF.exe</span>
-          </button>
-          <button class="tool-card" data-panel-cmd="open-logs">
-            <strong>打开运行日志目录</strong>
-            <span>查看服务端与启动器运行日志</span>
-          </button>
-        </div>
-      </section>
+      </div>
     </div>
 
-    <div id="toast" class="toast" hidden></div>
+    <div class="settings-modal" id="system-dialog" role="dialog" aria-modal="true" aria-labelledby="system-title" hidden>
+      <header class="settings-header"><h2 id="system-title">系统设置</h2><button class="settings-close" data-close aria-label="关闭">×</button></header>
+      <div class="settings-layout">
+        <nav class="settings-sidebar" aria-label="系统设置分页">
+          <button class="selected" data-tab="game">游戏</button>
+          <button data-tab="extensions">MOD 管理</button>
+          <button data-tab="update">版本更新</button>
+          <button data-tab="about">关于</button>
+        </nav>
+        <div class="settings-content">
+          <section data-page="game">
+            <h3>游戏</h3>
+            <div class="form-grid" data-player-only hidden>
+              <label for="selected-client">客户端</label><input id="selected-client" readonly placeholder="选择客户端"><button class="panel-button" data-action="choose-client">选择</button>
+            </div>
+            <div class="form-grid" data-dev-only hidden>
+              <label for="f-ClientDirectory">客户端</label><input id="f-ClientDirectory" data-field="ClientDirectory"><button class="panel-button" data-browse="ClientDirectory" data-kind="folder">选择</button>
+              <label for="f-ExternalLauncherPath">启动组件</label><input id="f-ExternalLauncherPath" data-field="ExternalLauncherPath"><button class="panel-button" data-browse="ExternalLauncherPath" data-kind="exe">选择</button>
+              <label for="f-ExternalProjectDirectory">组件文件夹</label><input id="f-ExternalProjectDirectory" data-field="ExternalProjectDirectory"><button class="panel-button" data-browse="ExternalProjectDirectory" data-kind="folder">选择</button>
+              <label for="f-DataDirectory">存档文件夹</label><input id="f-DataDirectory" data-field="DataDirectory" placeholder="选择存档文件夹"><button class="panel-button" data-browse="DataDirectory" data-kind="folder">选择</button>
+              <label for="f-AccountName">原存档账号</label><input id="f-AccountName" data-field="AccountName" readonly placeholder="选择账号"><button class="panel-button" data-action="account-pick">选择…</button>
+            </div>
+          </section>
+          <section data-page="extensions" hidden>
+            <div class="section-heading">
+              <h3>MOD 管理</h3>
+              <div class="mod-header-actions">
+                <button class="panel-button" data-action="mods-refresh" id="mods-refresh">刷新列表</button>
+                <button class="text-button" data-action="mods-guide">使用说明</button>
+              </div>
+            </div>
+            <div class="setting-card mod-summary-card">
+              <div class="setting-stack">
+                <div class="mod-summary-top">
+                  <strong id="mods-summary">正在扫描 MOD 目录…</strong>
+                  <span class="setting-badge warn" id="mods-pending-badge" hidden>有待应用改动</span>
+                </div>
+                <p class="path-value mod-path-line" id="mods-path"></p>
+              </div>
+            </div>
+            <div class="data-table" id="mod-table">
+              <div class="table-heading mods"><span>启用 / 名称</span><span>类型</span><span>内容 / 状态</span><span>说明</span></div>
+              <div class="rows mod-rows" id="mod-rows"></div>
+              <p class="table-empty" id="mod-empty" hidden>暂未识别到 MOD：把扩展包放入客户端 extend\&lt;包名&gt;\ 或把插件放入 DNF100CN.plugins\&lt;插件名&gt;\ 后，点“刷新列表”即可自动识别。</p>
+            </div>
+            <div class="mod-warning" id="mod-loose-warning" hidden></div>
+            <div class="panel-actions mod-actions">
+              <button class="panel-button red" data-action="mods-apply" id="mods-apply">立即应用 MOD</button>
+              <button class="panel-button" data-action="mods-restore" id="mods-restore">还原原版资源</button>
+              <button class="panel-button" data-action="mods-open-extend" id="mods-open-extend">打开扩展包目录</button>
+              <button class="panel-button" data-action="mods-open-plugins" id="mods-open-plugins">打开插件目录</button>
+            </div>
+            <div class="setting-card extension-card widescreen-card">
+              <div class="setting-stack">
+                <div class="widescreen-title-row">
+                  <strong>真 16:9 宽屏补图包</strong>
+                  <span class="setting-badge" id="widescreen-badge">检查中</span>
+                </div>
+                <p id="widescreen-desc">基础真 16:9 宽屏已内置，进游戏在「游戏设置 → 图像 → 画面」勾选「真16:9宽屏」即可；可选加宽补图包解压到登录器目录的 OptionalPatches\WidescreenMaps\ 后自动生效。</p>
+              </div>
+              <button class="panel-button" data-action="mods-open-widescreen" id="mods-open-widescreen">打开补图目录</button>
+            </div>
+            <h4 class="mod-subheading">内置便利功能</h4>
+            <div class="setting-card extension-card"><div class="setting-stack"><strong>自动拾取</strong><p>怪物掉落的金币和物品直接放进背包，不用再走过去捡。</p></div><button class="switch" role="switch" aria-checked="false" aria-label="自动拾取" data-extension="autoPickup"></button></div>
+            <div class="setting-card extension-card"><div class="setting-stack"><strong>随身分解<kbd>F3</kbd></strong><p>在城镇或副本里按 F3 打开装备分解，不用去找分解 NPC，分解所得与找 NPC 分解相同。</p></div><button class="switch" role="switch" aria-checked="false" aria-label="随身分解" data-extension="portableDisjoint"></button></div>
+            <div class="setting-card extension-card"><div class="setting-stack"><strong>副本顺图<kbd>F2</kbd></strong><p>清完当前房间后按 F2，直接进入通往首领房间的下一间。</p></div><button class="switch" role="switch" aria-checked="false" aria-label="副本顺图" data-extension="dungeonAdvance"></button></div>
+            <p class="panel-hint" id="extensions-hint"></p>
+          </section>
+          <section data-page="update" hidden>
+            <h3>版本更新</h3>
+            <div class="setting-card"><div class="setting-stack"><strong>当前版本</strong><p id="update-installed">—</p></div><span class="update-badge" id="update-badge" hidden></span></div>
+            <p class="update-message" id="update-message" role="status"></p>
+            <div class="update-progress" id="update-progress" hidden><i id="update-progress-bar"></i></div>
+            <pre class="update-notes" id="update-notes" hidden></pre>
+            <div class="panel-actions"><button class="panel-button" data-action="update-check" id="update-check">检查更新</button><button class="panel-button red" data-action="update-download" id="update-download" hidden>下载更新</button><button class="gold-button" data-action="update-apply" id="update-apply" hidden>立即更新</button></div>
+            <p class="panel-hint">这是本地登录器，不检查在线更新。更换服务端请直接替换 WinServer110 目录后重新启动。</p>
+          </section>
+          <section data-page="about" hidden>
+            <div class="about-brand"><img src="assets/dnf-logo.png" alt="地下城与勇士"><h3>地下城与勇士 · 110 级本地登录器</h3><p id="about-version"></p><p>零注入 TCLS 直连</p></div>
+            <div class="setting-card community-about-card">
+              <div class="setting-stack">
+                <strong>本机目录</strong>
+                <p class="path-value" id="about-config"></p>
+                <p class="panel-hint">界面布局参考 100 级登录器。开始游戏会准备 MySQL 与 110CN 服务端，签发本机登录票据后启动客户端。DLL 插件与宽屏补图尚未接入。</p>
+              </div>
+            </div>
+            <div class="setting-card" data-dev-only hidden><div class="setting-stack"><strong>设置文件</strong><p class="path-value" id="about-config-dev"></p></div></div>
+            <p class="panel-hint">背景与轮播图选自 NEOPLE 官方壁纸（Season 6「Lady Vengeance」「Ozma of Chaos」「Sirocco the Intangible」「Ascension」），标志为“地下城与勇士”字标；美术 © NEOPLE / 腾讯。</p>
+          </section>
+          <div class="panel-actions settings-actions" data-dev-only hidden><button class="panel-button red" data-action="settings-save" id="settings-save">保存</button><button class="panel-button" data-action="settings-revert">还原</button></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="small-modal" id="help-dialog" role="dialog" aria-modal="true" aria-labelledby="help-title" hidden>
+      <button class="settings-close" data-close aria-label="关闭">×</button>
+      <h2 id="help-title">使用帮助</h2>
+      <ol class="help-steps">
+        <li><strong>选择客户端</strong><span>选择包含 DNF.exe 的 110CN 客户端目录。</span></li>
+        <li><strong>开始游戏</strong><span>未启动的本地服务端会自动拉起，然后进入游戏。</span></li>
+        <li><strong>MOD</strong><span>把扩展包放到客户端 extend\&lt;包名&gt;\npk\image\ 后，在 MOD 管理里应用。</span></li>
+      </ol>
+      <div class="panel-actions"><button class="gold-button" data-close>知道了</button></div>
+    </div>
+
+    <div class="small-modal" id="confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" hidden>
+      <h2 id="confirm-title">请确认</h2>
+      <p class="confirm-text" id="confirm-text"></p>
+      <div class="panel-actions"><button class="panel-button red" data-confirm="yes" id="confirm-yes">确定</button><button class="panel-button" data-confirm="no">取消</button></div>
+    </div>
   </div>
-  <script src="launcher.js"></script>
+</main>
 </body>
 </html>

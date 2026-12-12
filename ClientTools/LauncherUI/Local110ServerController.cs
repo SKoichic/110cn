@@ -1,5 +1,7 @@
+using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Net.NetworkInformation;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
@@ -159,8 +161,8 @@ internal static class Local110ServerController
             };
             hostPsi.ArgumentList.Add("--root");
             hostPsi.ArgumentList.Add(gameDir);
+            ApplyPackEnvironment(hostPsi, serverDirectory);
             hostPsi.Environment["S9A1_SERVER__CLIENT110BRIDGEENABLED"] = "true";
-            hostPsi.Environment["S9A1_SERVER__CLOUDDIRECTENABLED"] = "false";
 
             var hostProcess = Process.Start(hostPsi) ?? throw new InvalidOperationException("无法启动 Serve100.Host.exe。");
             var readyTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -216,6 +218,7 @@ internal static class Local110ServerController
                 stopPsi.ArgumentList.Add("--root");
                 stopPsi.ArgumentList.Add(gameDir);
                 stopPsi.ArgumentList.Add("--request-stop");
+                ApplyPackEnvironment(stopPsi, serverDirectory);
                 using var req = Process.Start(stopPsi);
                 if (req is not null) await req.WaitForExitAsync(ct);
             }
@@ -301,5 +304,70 @@ internal static class Local110ServerController
             }
         }
         catch { }
+    }
+
+    public readonly record struct LaunchAdmission(string ChannelHost, int ChannelPort, uint Uin, byte[] Token);
+
+    public static LaunchAdmission CreateLaunchAdmission(string serverDirectory, uint uin = 1)
+    {
+        var env = ReadPackEnvironment(serverDirectory);
+        int port = ReadChannelPort(serverDirectory);
+        string host = env.TryGetValue("S9A1_CLOUD_DIRECT_ADDRESS", out string? advertised) && !string.IsNullOrWhiteSpace(advertised)
+            ? advertised.Trim()
+            : "127.0.0.1";
+        bool cloud = env.TryGetValue("S9A1_CLOUD_DIRECT_ENABLED", out string? flag)
+            && flag.Equals("true", StringComparison.OrdinalIgnoreCase);
+        if (!cloud)
+            return new LaunchAdmission("127.0.0.1", port, uin, new byte[16]);
+        if (!env.TryGetValue("S9A1_CLOUD_TUNNEL_KEY", out string? keyText))
+            throw new InvalidOperationException("服务端 env.ps1 缺少登录密钥，无法签发 110CN 票据。");
+        byte[] key = ReadTunnelKey(keyText);
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        return new LaunchAdmission(host, port, uin, CreateNativeTicket(key, uin, now, now.AddHours(6)));
+    }
+
+    private static void ApplyPackEnvironment(ProcessStartInfo start, string serverDirectory)
+    {
+        foreach (var pair in ReadPackEnvironment(serverDirectory))
+            start.Environment[pair.Key] = pair.Value;
+    }
+
+    private static Dictionary<string, string> ReadPackEnvironment(string serverDirectory)
+    {
+        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        string path = Path.Combine(serverDirectory, "env.ps1");
+        if (!File.Exists(path)) return result;
+        foreach (string raw in File.ReadAllLines(path))
+        {
+            string line = raw.Trim();
+            if (!line.StartsWith("$env:", StringComparison.OrdinalIgnoreCase)) continue;
+            int eq = line.IndexOf('=');
+            if (eq <= 5) continue;
+            string name = line[5..eq].Trim();
+            string value = line[(eq + 1)..].Trim().Trim('\'', '"');
+            if (name.Length > 0) result[name] = value;
+        }
+        return result;
+    }
+
+    private static byte[] ReadTunnelKey(string value)
+    {
+        if (value.Length != 64 || !value.All(Uri.IsHexDigit))
+            throw new InvalidOperationException("服务端登录密钥不是 32 字节十六进制。");
+        return Convert.FromHexString(value);
+    }
+
+    private static byte[] CreateNativeTicket(byte[] key, uint uin, DateTimeOffset now, DateTimeOffset expires)
+    {
+        if (uin == 0) throw new ArgumentOutOfRangeException(nameof(uin));
+        if (expires <= now || expires - now > TimeSpan.FromHours(12))
+            throw new ArgumentOutOfRangeException(nameof(expires));
+        uint expiresUnix = (uint)expires.ToUnixTimeSeconds();
+        byte[] token = new byte[16];
+        BinaryPrimitives.WriteUInt32LittleEndian(token.AsSpan(0, 4), uin);
+        BinaryPrimitives.WriteUInt32LittleEndian(token.AsSpan(4, 4), expiresUnix);
+        byte[] payload = Encoding.ASCII.GetBytes($"110cn-native-c1-v2|{uin}|{expiresUnix}");
+        HMACSHA256.HashData(key, payload).AsSpan(0, 8).CopyTo(token.AsSpan(8, 8));
+        return token;
     }
 }

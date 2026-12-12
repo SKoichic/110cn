@@ -118,14 +118,14 @@ internal sealed partial class LauncherForm
             }
 
             // 3. 零注入 TCLS 共享内存启动 110CN 客户端
-            int port = Local110ServerController.ReadChannelPort(dir);
-            stage = $"正在通过 TCLS 共享内存启动 110CN 客户端（127.0.0.1:{port}）…";
+            var admission = Local110ServerController.CreateLaunchAdmission(dir);
+            stage = $"正在通过 TCLS 共享内存启动 110CN 客户端（{admission.ChannelHost}:{admission.ChannelPort}）…";
             SendState();
 
             active110Launch?.Dispose();
-            active110Launch = Local110ClientLauncher.Launch(client, "127.0.0.1", port, uin: 1u);
+            active110Launch = Local110ClientLauncher.Launch(client, admission.ChannelHost, admission.ChannelPort, admission.Uin, admission.Token);
             gameRunning = true;
-            stage = $"110CN 客户端已启动（PID {active110Launch.ProcessId} · 频道端口 {port}）";
+            stage = $"110CN 客户端已启动（PID {active110Launch.ProcessId} · {admission.ChannelHost}:{admission.ChannelPort}）";
             Toast(stage);
         }
         catch (Exception ex)
@@ -161,6 +161,10 @@ internal sealed partial class LauncherForm
             type = "mods",
             hasClient = snap.HasClient,
             extendPath = snap.ExtendPath,
+            pluginsPath = string.IsNullOrWhiteSpace(client) ? "" : Path.Combine(client, "extend"),
+            widescreenPath = "",
+            widescreenInstalled = false,
+            widescreenHasImages = false,
             needsApply = snap.NeedsApply,
             hasInstalledExtensions = snap.HasInstalledExtensions,
             summary = snap.Summary,

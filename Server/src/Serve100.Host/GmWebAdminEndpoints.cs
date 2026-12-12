@@ -19,7 +19,9 @@ public sealed record GmWebMaintenanceRequest(
     int ContractDays = 0,
     string[]? MailIds = null,
     bool ForceDelete = false,
-    string? Reason = null);
+    string? Reason = null,
+    int Sp = -1,
+    int Tp = -1);
 
 public sealed record GmWebNoticeRequest(string Text, ushort CharacterId = 0);
 public sealed record GmWebKickRequest(ushort CharacterId = 0, string? Account = null);
@@ -155,6 +157,14 @@ public static partial class GmWebCommand
                 }
                 parsedMails = ids.MoveToImmutable();
             }
+            ushort? sp = null, tp = null;
+            if (kind == LocalGmMaintenanceKind.SkillPoints)
+            {
+                if (request.Sp is < -1 or > ushort.MaxValue || request.Tp is < -1 or > ushort.MaxValue)
+                    return Results.Json(new { error = "SP/TP 必须是 -1 ~ 65535 的整数", status = "Rejected" }, statusCode: 400);
+                if (request.Sp >= 0) sp = (ushort)request.Sp;
+                if (request.Tp >= 0) tp = (ushort)request.Tp;
+            }
 
             string reason = string.IsNullOrWhiteSpace(request.Reason) ? $"GM Web {kind}" : request.Reason.Trim();
             var command = new LocalGmMaintenanceCommand(target.Account, target.CharacterId, kind, request.RequestId, reason)
@@ -165,7 +175,9 @@ public static partial class GmWebCommand
                 ContractType = request.ContractType,
                 ContractDays = request.ContractDays,
                 MailIds = parsedMails,
-                ForceDelete = request.ForceDelete
+                ForceDelete = request.ForceDelete,
+                Sp = sp,
+                Tp = tp
             };
             try { LocalGmMaintenanceRules.ValidateIntent(command); }
             catch (InvalidDataException error)

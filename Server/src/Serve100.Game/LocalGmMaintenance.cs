@@ -9,7 +9,8 @@ public enum LocalGmMaintenanceKind
     WalletDelta = 1,
     RestoreFatigue = 2,
     SetContract = 3,
-    DeleteMails = 4
+    DeleteMails = 4,
+    SkillPoints = 5
 }
 
 public sealed record LocalGmMaintenanceCommand(
@@ -33,6 +34,10 @@ public sealed record LocalGmMaintenanceCommand(
     public ImmutableArray<long> MailIds { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool ForceDelete { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public ushort? Sp { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public ushort? Tp { get; init; }
 }
 
 public sealed record LocalGmMaintenanceAuditInput(
@@ -73,6 +78,8 @@ public static class LocalGmMaintenanceRules
             || string.IsNullOrWhiteSpace(command.Reason) || command.Reason.Length > 256
             || command.Reason.Any(char.IsControl))
             throw new InvalidDataException("Invalid bounded GM maintenance intent");
+        if (command.Kind != LocalGmMaintenanceKind.SkillPoints && (command.Sp is not null || command.Tp is not null))
+            throw new InvalidDataException("GM maintenance contains unrelated SP/TP fields");
         switch (command.Kind)
         {
             case LocalGmMaintenanceKind.WalletDelta:
@@ -109,6 +116,14 @@ public static class LocalGmMaintenanceRules
                 if (command.CeraDelta != 0 || command.GoldDelta != 0 || command.CoinDelta != 0
                     || command.ContractType != 0 || command.ContractDays != 0)
                     throw new InvalidDataException("Mail cleanup contains unrelated fields");
+                break;
+            case LocalGmMaintenanceKind.SkillPoints:
+                if (command.Sp is null && command.Tp is null)
+                    throw new InvalidDataException("SP/TP maintenance requires at least one target value");
+                if (command.CeraDelta != 0 || command.GoldDelta != 0 || command.CoinDelta != 0
+                    || command.ContractType != 0 || command.ContractDays != 0
+                    || !command.MailIds.IsDefaultOrEmpty || command.ForceDelete)
+                    throw new InvalidDataException("SP/TP maintenance contains unrelated fields");
                 break;
             default:
                 throw new InvalidDataException("Unsupported GM maintenance kind");
@@ -246,6 +261,23 @@ public static class LocalGmMaintenanceRules
                     character.Gameplay.Progression.Fatigue, character.Gameplay.Progression.Fatigue,
                     character.Gameplay.Progression.FatigueLimit, 0, 0, deleted,
                     command.ForceDelete ? $"强制清理邮件 {deleted} 封" : $"清理已领/过期邮件 {deleted} 封");
+                nextAssets = LocalAssetMutations.PlanChange(account, before, [], [], new(),
+                    new(key, input, JsonSerializer.Serialize(audit)), nextChar) with { LastMove = before.LastMove };
+                break;
+            }
+            case LocalGmMaintenanceKind.SkillPoints:
+            {
+                var progression = character.Gameplay.Progression;
+                ushort sp = command.Sp ?? progression.Sp, tp = command.Tp ?? progression.Tp;
+                if (sp == progression.Sp && tp == progression.Tp)
+                    throw new InvalidDataException("SP/TP 与当前值相同，无需修改");
+                nextChar = character with
+                {
+                    Gameplay = character.Gameplay with { Progression = progression with { Sp = sp, Tp = tp } }
+                };
+                audit = new(command.Kind, before.Cera, before.Cera, before.Gold, before.Gold, before.Coin, before.Coin,
+                    progression.Fatigue, progression.Fatigue, progression.FatigueLimit, 0, 0, 0,
+                    $"SP {progression.Sp}->{sp}，TP {progression.Tp}->{tp}");
                 nextAssets = LocalAssetMutations.PlanChange(account, before, [], [], new(),
                     new(key, input, JsonSerializer.Serialize(audit)), nextChar) with { LastMove = before.LastMove };
                 break;

@@ -96,6 +96,28 @@ internal static class Local110ServerController
 
     public static int ReadGamePort(string serverDirectory) => ReadPort(serverDirectory, "GamePort", 28019);
 
+    /// <summary>服务端配置里显式写的 Server:Address（未配置时返回 null，交给自动选择）。</summary>
+    public static string? ReadConfiguredAddress(string serverDirectory)
+    {
+        string? address = null;
+        string hostRoot = HostRoot(serverDirectory);
+        foreach (string file in new[] { "server.json", "local.json" })
+        {
+            string path = Path.Combine(hostRoot, "config", file);
+            if (!File.Exists(path)) continue;
+            try
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(path));
+                if (doc.RootElement.TryGetProperty("Server", out var srv)
+                    && srv.TryGetProperty("Address", out var value)
+                    && value.GetString() is { Length: > 0 } text)
+                    address = text.Trim();
+            }
+            catch { }
+        }
+        return address;
+    }
+
     private static int ReadPort(string serverDirectory, string name, int fallback)
     {
         int port = fallback;

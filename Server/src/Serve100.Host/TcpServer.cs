@@ -120,6 +120,29 @@ public sealed class TcpServer : IAsyncDisposable
     public int ChannelPort { get; private set; }
     public int GamePort { get; private set; }
     private readonly ConcurrentDictionary<int,int> _gameChannelPorts=new();
+    private HashSet<IPAddress>? _localAddresses;
+
+    /// <summary>只服务本机：判断来源地址是否属于本机已启用的网卡（含回环）。</summary>
+    internal bool IsLocalAddress(IPAddress address)
+    {
+        if(IPAddress.IsLoopback(address)) return true;
+        var set=_localAddresses;
+        if(set is null)
+        {
+            set=new HashSet<IPAddress>();
+            try
+            {
+                foreach(var nic in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if(nic.OperationalStatus!=System.Net.NetworkInformation.OperationalStatus.Up) continue;
+                    foreach(var unicast in nic.GetIPProperties().UnicastAddresses) set.Add(unicast.Address);
+                }
+            }
+            catch { }
+            _localAddresses=set;
+        }
+        return set.Contains(address);
+    }
     public int GameChannelPort(int channelId)=>_gameChannelPorts.TryGetValue(channelId,out int port)
         ?port:throw new InvalidOperationException("Game channel is not listening: "+channelId);
     public bool IsNativePartyTcpRegistered(uint key,Guid session)=>_tcpRelay?.IsRegistered(key,session.ToString("N"))==true;
@@ -228,14 +251,17 @@ public sealed class TcpServer : IAsyncDisposable
                 .Concat(_options.AdditionalGameChannels.Select(c=>(TransportKind.Game,c.Value,c.Key)));
             foreach (var (kind,port,channelId) in endpoints)
             {
-                string bindAddress=kind==TransportKind.Game&&_options.Client110BridgeEnabled&&!_options.CloudDirectEnabled?_options.AdvertisedAddress:_options.Address;
+                // 单机只服务本机，监听全部接口：客户端切频道/重连时可能改用回环或另一块网卡的地址，
+                // 只绑一个地址会让这些连接在系统层被拒绝，服务端连日志都留不下来。
+                string bindAddress=_options.StandaloneNativeEntry?"0.0.0.0"
+                    :kind==TransportKind.Game&&_options.Client110BridgeEnabled&&!_options.CloudDirectEnabled?_options.AdvertisedAddress:_options.Address;
                 var listener=new Socket(IPAddress.Parse(bindAddress).AddressFamily,SocketType.Stream,ProtocolType.Tcp);
                 _listeners.Add(listener); listener.Bind(new IPEndPoint(IPAddress.Parse(bindAddress),port)); listener.Listen(_options.MaximumConnections);
                 int actual=((IPEndPoint)listener.LocalEndPoint!).Port;
                 if(kind==TransportKind.Channel) ChannelPort=actual;
                 else { if(!_gameChannelPorts.TryAdd(channelId,actual))throw new InvalidOperationException("Duplicate game channel listener");if(channelId==19)GamePort=actual; }
                 _acceptors.Add(AcceptAsync(listener,kind,channelId));
-                _log.LogInformation("ListenerReady {Transport} {Address} {Port}",kind,bindAddress,actual);
+                _log.LogInformation("ListenerReady {Transport} {Address} {Port} Advertised={Advertised}",kind,bindAddress,actual,_options.AdvertisedAddress);
             }
         }
         catch(Exception startFailure)
@@ -258,11 +284,11 @@ public sealed class TcpServer : IAsyncDisposable
                     // Idle listeners own no quota. Each accept loop can hold at most one
                     // accepted socket while waiting, so overload does not spawn unbounded tasks.
                     socket=await listener.AcceptAsync(_stop.Token);socket.NoDelay=true;
-                    // 单机只服务本机：拒绝来自其它机器的连接。回环地址必须放行——客户端
-                    // 切频道/重连时可能改用 127.0.0.1，之前只认配置的 LAN 地址会把这种
+                    // 单机只服务本机：拒绝来自其它机器的连接。本机任何网卡地址（含回环）都要放行——
+                    // 客户端切频道/重连时可能改用 127.0.0.1 或另一块网卡的地址，只认一个地址会把
                     // 连接直接丢掉，表现为“自动频道连接失败”且服务端毫无记录。
                     if(_options.StandaloneNativeEntry && (socket.RemoteEndPoint is not IPEndPoint peer
-                        || !(IPAddress.IsLoopback(peer.Address) || peer.Address.ToString()==_options.Address)))
+                        || !IsLocalAddress(peer.Address)))
                     {
                         _log.LogWarning("StandaloneConnectionRejected Remote={Remote} ExpectedAddress={Address}",
                             socket.RemoteEndPoint?.ToString()??"unknown",_options.Address);

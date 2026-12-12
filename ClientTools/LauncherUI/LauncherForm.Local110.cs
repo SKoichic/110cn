@@ -24,7 +24,7 @@ internal sealed partial class LauncherForm
         server110Status = Local110ServerController.GetStatus(AppContext.BaseDirectory, serverPackDir);
         autoAddress = Local110ServerController.IsSqlitePack(server110Status.ServerDirectory);
         if (autoAddress && (!serverUp || !server110Status.Running))
-            localAddresses = Serve100.Host.StandaloneAddress.Resolve();
+            localAddresses = Serve100.Host.StandaloneAddress.Resolve(Local110ServerController.ReadConfiguredAddress(server110Status.ServerDirectory));
         bool actualServer = server110Status.Running;
         bool actualGame = Local110ClientLauncher.IsClientRunning(client);
         bool changed = actualServer != serverUp || (!busy && actualGame != gameRunning);
@@ -157,11 +157,23 @@ internal sealed partial class LauncherForm
             {
                 stage = $"正在用账号 {connectAccount} 签发单机登录票据…";
                 SendState();
-                localAddresses = Serve100.Host.StandaloneAddress.Resolve();
+                localAddresses = Serve100.Host.StandaloneAddress.Resolve(Local110ServerController.ReadConfiguredAddress(dir));
                 var listeners = System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners();
-                if (!listeners.Contains(new System.Net.IPEndPoint(System.Net.IPAddress.Parse(localAddresses.Channel), server110Status.ChannelPort))
-                    || !listeners.Contains(new System.Net.IPEndPoint(System.Net.IPAddress.Parse(localAddresses.Game), server110Status.GamePort)))
-                    throw new InvalidOperationException("本机 IPv4 与单机服务监听地址不一致，请重启单机服务。");
+                // 单机服务按 0.0.0.0 监听再对外通告本机地址，所以这里同时接受通配监听。
+                bool Listening(string address, int port)
+                {
+                    var target = System.Net.IPAddress.Parse(address);
+                    return listeners.Any(ep => ep.Port == port
+                        && (ep.Address.Equals(System.Net.IPAddress.Any) || ep.Address.Equals(target)));
+                }
+                if (!Listening(localAddresses.Channel, server110Status.ChannelPort))
+                    throw new InvalidOperationException($"本机地址 {localAddresses.Channel} 未监听频道端口 {server110Status.ChannelPort}，请重启单机服务。");
+                // 频道目录会把每个频道自己的游戏端口告诉客户端；这些端口必须都在本机地址上监听，
+                // 否则切换频道时客户端拿到的地址连不上，只能退回原频道。
+                var gamePorts = Local110ServerController.ReadAdditionalPorts(dir).Append(server110Status.GamePort).Distinct();
+                foreach (int gamePort in gamePorts)
+                    if (!Listening(localAddresses.Game, gamePort))
+                        throw new InvalidOperationException($"本机地址 {localAddresses.Game} 未监听游戏端口 {gamePort}，请重启单机服务。");
                 admission = Local110ServerController.CreateStandaloneAdmission(dir, localAddresses.Channel, connectAccount);
             }
             else
@@ -179,7 +191,22 @@ internal sealed partial class LauncherForm
             active110Launch = launched;
             previous?.Dispose();
             launchHoldUntilUtc = DateTime.UtcNow.AddSeconds(12);
-            _ = Task.Delay(TimeSpan.FromSeconds(12)).ContinueWith(_ => launched.Dispose());
+            // 共享内存要活到客户端退出：客户端切频道/切角色会重新按名字打开 TCLS 映射取服务端地址，
+            // 提前释放会让这些重连在客户端侧直接放弃（表现为黑屏后回到原频道）。
+            _ = Task.Run(() =>
+            {
+                try
+                {
+                    using var process = System.Diagnostics.Process.GetProcessById((int)launched.ProcessId);
+                    process.WaitForExit();
+                }
+                catch { }
+                finally
+                {
+                    if (ReferenceEquals(active110Launch, launched)) active110Launch = null;
+                    launched.Dispose();
+                }
+            });
             gameRunning = true;
             stage = $"110CN 客户端已启动（PID {active110Launch.ProcessId} · {admission.ChannelHost}:{admission.ChannelPort}）";
             Toast(stage);

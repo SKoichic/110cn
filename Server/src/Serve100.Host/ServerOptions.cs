@@ -21,7 +21,8 @@ public sealed class ServerOptions
     private (string Channel, string Game)? standaloneEndpoints;
     internal void ConfigureStandaloneAddress()
     {
-        var endpoints = StandaloneAddress.Resolve();
+        // 显式配置的真实网卡地址优先；否则自动跳过虚拟机/隧道网卡。
+        var endpoints = StandaloneAddress.Resolve(Address);
         standaloneEndpoints = endpoints;
         (Address, AdvertisedAddress) = endpoints;
     }

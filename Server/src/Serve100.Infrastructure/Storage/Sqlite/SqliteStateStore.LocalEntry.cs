@@ -160,9 +160,9 @@ public sealed partial class SqliteStateStore
                     bool roomSelection=expected.Selected is null && expected.Phase is LocalEntryPhase.Authenticated or LocalEntryPhase.CharacterList
                         && next.Phase==LocalEntryPhase.Selected
                         && selected.Town==38 && selected.Area==1
-                        && (persisted.Town==38 && persisted.Area==1
-                            ? selected.X==persisted.X && selected.Y==persisted.Y && selected.Direction==persisted.Direction && selected.State==persisted.State
-                            : selected.State==0)
+                        // 110CN 赛丽亚房出生点随资源门变化。已在房间内的角色选角时也要落到资源出生点，只保持场景状态。
+                        && selected.X<=short.MaxValue && selected.Y<=short.MaxValue
+                        && selected.State==(persisted.Town==38 && persisted.Area==1 ? persisted.State : (byte)0)
                         && (selected.RoomReturnPoint==persisted.RoomReturnPoint || selected.RoomReturnPoint is null || selected.RoomReturnPoint is {Town:<=byte.MaxValue,Area:<=byte.MaxValue,X:<=32767,Y:<=32767,Direction:<=7} loginExit
                             && !(loginExit.Town==38 && loginExit.Area==1))
                         && JsonSerializer.Serialize(selected with {Town=persisted.Town,Area=persisted.Area,X=persisted.X,Y=persisted.Y,
@@ -356,7 +356,8 @@ public sealed partial class SqliteStateStore
         LocalCharacter? selected=selectedId is { } id?entries.Single(c=>c.Id==id):null;
         var exchange=await ReadFateExchange(db,transaction,assetRevision,token);
         var premium=await ReadPremium(db,transaction,token);
-        var snapshot=new LocalAccountSnapshot(LocalAccountSnapshot.LocalAccount,owner,epoch,phase,entries,selected,cera,AssetRevision:assetRevision) {Exchange=exchange,GameOptions=gameOptions,Hotkeys=hotkeys,Premium=premium,AccountCargoGold=cargoGold};
+        var adventure=await ReadSavedAdventureAsync(db,transaction,token);
+        var snapshot=new LocalAccountSnapshot(LocalAccountSnapshot.LocalAccount,owner,epoch,phase,entries,selected,cera,AssetRevision:assetRevision) {Exchange=exchange,GameOptions=gameOptions,Hotkeys=hotkeys,Premium=premium,AccountCargoGold=cargoGold,Adventure=adventure};
         _=await ReadGlobalAssetIdentityIndex(db,transaction,snapshot,token);return snapshot;
     }
     private sealed class LocalWrite(SqliteConnection db,SqliteTransaction transaction,LocalAccountSnapshot proposed) : IPreparedLocalEntryWrite

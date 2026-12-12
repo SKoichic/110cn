@@ -96,7 +96,7 @@ internal static partial class SqliteSchemaMigrations
                     counter_id INTEGER PRIMARY KEY REFERENCES test_counter_state(id),total_applied INTEGER NOT NULL,
                     operations INTEGER NOT NULL,last_value INTEGER NOT NULL,last_revision INTEGER NOT NULL);
                 """)]),
-        new(NextSchemaModule.LocalEntry, "local-entry", ["local_entry_accounts", "local_entry_characters", "local_equipped_weapons", "local_weapon_assets", "local_item_assets", "local_asset_sequences", "local_shared_material_assets", "local_cash_purchases", "local_fate_exchange_purchases", "local_account_premium", "local_name_reservations", "local_account_character_services", "local_account_battle_pass"],
+        new(NextSchemaModule.LocalEntry, "local-entry", ["local_entry_accounts", "local_entry_characters", "local_equipped_weapons", "local_weapon_assets", "local_item_assets", "local_asset_sequences", "local_shared_material_assets", "local_cash_purchases", "local_fate_exchange_purchases", "local_account_premium", "local_name_reservations", "local_account_character_services", "local_account_battle_pass", "local_account_adventure"],
             [Sql(1, "创建本地账号和角色", LocalBaseSql),
              Sql(2, "增加完整房间返回点", string.Join('\n', ReturnFields.Select(field =>
                  $"ALTER TABLE local_entry_characters ADD COLUMN {field} INTEGER NULL CHECK({field} BETWEEN 0 AND {(field == "return_direction" ? 7 : 65535)});"))),
@@ -178,7 +178,14 @@ internal static partial class SqliteSchemaMigrations
 
              new(34, "保存账号成长契约截止时间", UpgradeGrowthPremiumAsync),
              Sql(35,"保存账号原生快捷键设置","ALTER TABLE local_entry_accounts ADD COLUMN hotkeys BLOB NOT NULL DEFAULT X'' CHECK(typeof(hotkeys)='blob' AND length(hotkeys)<1400);"),
-             new(36, "开放弓箭手职业存储", UpgradeArcherJobAsync)])
+             new(36, "开放弓箭手职业存储", UpgradeArcherJobAsync),
+             Sql(37, "保存账号冒险团名称与状态", """
+                CREATE TABLE local_account_adventure (
+                    account TEXT PRIMARY KEY REFERENCES local_entry_accounts(account) CHECK(account='local'),
+                    name_key TEXT NULL CHECK(name_key IS NULL OR length(name_key) BETWEEN 1 AND 16),
+                    state_json TEXT NOT NULL CHECK(json_valid(state_json) AND length(state_json) BETWEEN 2 AND 65536));
+                CREATE UNIQUE INDEX uk_adventure_name ON local_account_adventure(name_key) WHERE name_key IS NOT NULL;
+                """)])
     ];
 
     private static SqliteSchemaMigration Sql(int version, string name, string sql) =>

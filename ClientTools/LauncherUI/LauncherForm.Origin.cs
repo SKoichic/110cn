@@ -27,7 +27,7 @@ internal sealed partial class LauncherForm
         originWindow = window;
         window.FormClosed += (_, _) => { if (ReferenceEquals(originWindow, window)) originWindow = null; };
         window.Show(this);
-        try { await window.InitializeAsync(view.CoreWebView2.Environment, uiPath, OnOriginWindowMessage); }
+        try { await window.InitializeAsync(view.CoreWebView2.Environment, OnOriginWindowMessage); }
         catch (Exception error)
         {
             if (!window.IsDisposed) { window.Close(); Reply("error", "同步窗口初始化失败：" + error.Message); }

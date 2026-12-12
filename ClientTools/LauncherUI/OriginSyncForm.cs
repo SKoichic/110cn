@@ -18,7 +18,7 @@ internal sealed class OriginSyncForm : Form
         Controls.Add(view);
     }
 
-    public async Task InitializeAsync(CoreWebView2Environment environment, string uiPath,
+    public async Task InitializeAsync(CoreWebView2Environment environment,
         EventHandler<CoreWebView2WebMessageReceivedEventArgs> onMessage)
     {
         await view.EnsureCoreWebView2Async(environment);
@@ -26,7 +26,7 @@ internal sealed class OriginSyncForm : Form
         var core = view.CoreWebView2;
         core.Settings.AreDefaultContextMenusEnabled = false;
         core.Settings.IsStatusBarEnabled = false;
-        core.SetVirtualHostNameToFolderMapping("launcher.local", uiPath, CoreWebView2HostResourceAccessKind.DenyCors);
+        LauncherUiAssets.Bind(core, environment);
         core.NavigationStarting += (_, e) =>
         {
             if (e.Uri != "https://launcher.local/sync.html") e.Cancel = true;

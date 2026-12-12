@@ -113,7 +113,7 @@
   </section>
 
   <footer class="author-credit" id="author-credit">110CN 本地登录器</footer>
-  <button class="disclaimer" id="disclaimer" data-open="help">选择客户端目录后点击开始游戏，服务端未启动时会自动拉起</button>
+      <button class="disclaimer" id="disclaimer" data-open="help">选择客户端后开始游戏。已注册账号会直接登录，服务端未启动时会自动拉起</button>
   <div id="toast" role="status" hidden></div>
 
   <div id="modal-layer" hidden>
@@ -264,7 +264,7 @@
               <div class="setting-stack">
                 <strong>本机目录</strong>
                 <p class="path-value" id="about-config"></p>
-                <p class="panel-hint">界面布局参考 100 级登录器。开始游戏会准备 MySQL 与 110CN 服务端，签发本机登录票据后启动客户端。DLL 插件与宽屏补图尚未接入。</p>
+                <p class="panel-hint">界面布局参考 100 级登录器。开始游戏会准备本地服务端；已有账号直接登录，否则先注册，再用网关票据按 TCLS 共享内存启动客户端。DLL 插件与宽屏补图尚未接入。</p>
               </div>
             </div>
             <div class="setting-card" data-dev-only hidden><div class="setting-stack"><strong>设置文件</strong><p class="path-value" id="about-config-dev"></p></div></div>
@@ -280,7 +280,7 @@
       <h2 id="help-title">使用帮助</h2>
       <ol class="help-steps">
         <li><strong>选择客户端</strong><span>选择包含 DNF.exe 的 110CN 客户端目录。</span></li>
-        <li><strong>开始游戏</strong><span>未启动的本地服务端会自动拉起，然后进入游戏。</span></li>
+        <li><strong>开始游戏</strong><span>未启动的本地服务端和网关会自动拉起。本机已有账号时直接登录，否则先注册再登录。</span></li>
         <li><strong>MOD</strong><span>把扩展包放到客户端 extend\&lt;包名&gt;\npk\image\ 后，在 MOD 管理里应用。</span></li>
       </ol>
       <div class="panel-actions"><button class="gold-button" data-close>知道了</button></div>
@@ -293,5 +293,10 @@
     </div>
   </div>
 </main>
+<div id="resize-grips" aria-hidden="true">
+  <i data-resize="top"></i><i data-resize="right"></i><i data-resize="bottom"></i><i data-resize="left"></i>
+  <i data-resize="top-left"></i><i data-resize="top-right"></i><i data-resize="bottom-left"></i><i data-resize="bottom-right"></i>
+</div>
+<script src="resize.js" defer></script>
 </body>
 </html>

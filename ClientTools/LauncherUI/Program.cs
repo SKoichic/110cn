@@ -26,7 +26,6 @@ internal sealed partial class LauncherForm : Form
     private static readonly Version CurrentVersion = ResolveCurrentVersion();
     private static string CurrentVersionText => CurrentVersion.ToString(3);
     private readonly WebView2 view = new() { Dock = DockStyle.Fill };
-    private readonly string uiPath = Path.Combine(AppContext.BaseDirectory, "wwwroot");
     private readonly string settingsPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "S9A1", "LauncherUI", "settings.json");
@@ -63,8 +62,7 @@ internal sealed partial class LauncherForm : Form
         Text = "DNF 110CN · 本地登录器";
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(1480, 842);
-        MinimumSize = new Size(1100, 626);
+        FitWindowToScreen();
         root = ResolveRoot(args);
         startup = LauncherStartup.Parse(args);
         var mutexName = "Local\\S9A1LauncherUI_" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(root.ToLowerInvariant())))[..24];
@@ -88,6 +86,26 @@ internal sealed partial class LauncherForm : Form
         FormClosing += async (_, e) =>
         {
             if (syncingOrigin || serverChanging || runProgress.Active || busy) { e.Cancel = true; Toast("正在执行启动或更新任务，请等待完成后关闭。"); return; }
+            if (!closingForLaunchHold && DateTime.UtcNow < launchHoldUntilUtc)
+            {
+                e.Cancel = true;
+                Toast("客户端正在读取登录信息，请稍候再关闭。");
+                var wait = launchHoldUntilUtc - DateTime.UtcNow;
+                _ = Task.Delay(wait).ContinueWith(_ =>
+                {
+                    if (IsDisposed) return;
+                    try
+                    {
+                        BeginInvoke(() =>
+                        {
+                            closingForLaunchHold = true;
+                            Close();
+                        });
+                    }
+                    catch { }
+                });
+                return;
+            }
             if (!closingAfterScan && !resourceScanTask.IsCompleted)
             {
                 e.Cancel = true; resourceScanCancellation?.Cancel();
@@ -101,7 +119,6 @@ internal sealed partial class LauncherForm : Form
 
             originCheckCancellation?.Cancel(); originTimer.Stop(); originTimer.Dispose();
             resourceScanCancellation?.Cancel();
-            active110Launch?.Dispose(); active110Launch = null;
             try
             {
                 if (launchProcess is { HasExited: false }) launchProcess.Kill(entireProcessTree: true);
@@ -162,7 +179,7 @@ internal sealed partial class LauncherForm : Form
             core.Settings.AreDefaultContextMenusEnabled = false;
             core.Settings.IsStatusBarEnabled = false;
             core.Settings.AreDevToolsEnabled = true;
-            core.SetVirtualHostNameToFolderMapping("launcher.local", uiPath, CoreWebView2HostResourceAccessKind.DenyCors);
+            LauncherUiAssets.Bind(core, env);
             core.NavigationStarting += (_, e) =>
             {
                 if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out var uri) || uri.Scheme != "https" || uri.Host != "launcher.local") e.Cancel = true;
@@ -175,6 +192,20 @@ internal sealed partial class LauncherForm : Form
             ShowOperationFailure("WebView2 初始化失败：" + ex.Message, null, ex);
             Close();
         }
+    }
+
+    private void FitWindowToScreen()
+    {
+        Rectangle area = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1280, 720);
+        const double designW = 1600d, designH = 910d;
+        double scale = Math.Min(area.Width * 0.94 / designW, area.Height * 0.94 / designH);
+        if (scale > 1.2) scale = 1.2;
+        int width = (int)Math.Round(designW * scale);
+        int height = (int)Math.Round(designH * scale);
+        width = Math.Clamp(width, Math.Min(800, area.Width), area.Width);
+        height = Math.Clamp(height, Math.Min(455, area.Height), area.Height);
+        MinimumSize = new Size(Math.Min(960, width), Math.Min(546, height));
+        ClientSize = new Size(width, height);
     }
 
     private async void OnWebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)

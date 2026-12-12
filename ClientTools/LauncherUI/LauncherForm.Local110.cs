@@ -6,6 +6,8 @@ internal sealed partial class LauncherForm
 {
     private string serverPackDir = "";
     private Local110ClientLauncher.LaunchHandle? active110Launch;
+    private DateTime launchHoldUntilUtc;
+    private bool closingForLaunchHold;
     private Local110ServerController.ServerStatus server110Status = new(false, "", "", 28001, null, "尚未探测服务端");
 
     private void Refresh110Status()
@@ -117,13 +119,35 @@ internal sealed partial class LauncherForm
                 Refresh110Status();
             }
 
-            // 3. 零注入 TCLS 共享内存启动 110CN 客户端
-            var admission = Local110ServerController.CreateLaunchAdmission(dir);
+            await Local110ServerController.EnsureGatewayAsync(dir, s =>
+            {
+                if (!IsDisposed && IsHandleCreated) BeginInvoke(() => { stage = s; SendState(); });
+            }, CancellationToken.None);
+
+            // 3. 有本地网关时先注册或登录，用签发的 UIN / 票据 / 频道地址启动；否则走本机直连票据
+            Local110ServerController.LaunchAdmission admission;
+            if (Local110GatewaySession.TryReadEndpoint(dir, out var endpoint)
+                && File.Exists(Path.Combine(dir, "gateway", "HF100.CloudGateway.exe")))
+            {
+                admission = await Local110GatewaySession.RegisterOrLoginAndLaunchAsync(endpoint, s =>
+                {
+                    if (!IsDisposed && IsHandleCreated) BeginInvoke(() => { stage = s; SendState(); });
+                }, CancellationToken.None);
+            }
+            else
+            {
+                admission = Local110ServerController.CreateLaunchAdmission(dir);
+            }
+
             stage = $"正在通过 TCLS 共享内存启动 110CN 客户端（{admission.ChannelHost}:{admission.ChannelPort}）…";
             SendState();
 
-            active110Launch?.Dispose();
-            active110Launch = Local110ClientLauncher.Launch(client, admission.ChannelHost, admission.ChannelPort, admission.Uin, admission.Token);
+            var previous = active110Launch;
+            var launched = Local110ClientLauncher.Launch(client, admission.ChannelHost, admission.ChannelPort, admission.Uin, admission.Token);
+            active110Launch = launched;
+            previous?.Dispose();
+            launchHoldUntilUtc = DateTime.UtcNow.AddSeconds(12);
+            _ = Task.Delay(TimeSpan.FromSeconds(12)).ContinueWith(_ => launched.Dispose());
             gameRunning = true;
             stage = $"110CN 客户端已启动（PID {active110Launch.ProcessId} · {admission.ChannelHost}:{admission.ChannelPort}）";
             Toast(stage);

@@ -69,6 +69,17 @@ internal static class Local110ClientLauncher
         AppendRecord(processTable + 12, [0, 0]);
         AppendScalar(processTable + 16, pid);
 
+        uint U32(int offset) => BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset, 4));
+        int identityRecord = checked((int)U32(8));
+        int tokenRecord = checked((int)U32(16));
+        int processPidRecord = checked((int)U32(checked((int)U32(checked((int)U32(0x50)))) + 0x10));
+        if (U32(identityRecord) != 4 || U32(identityRecord + 4) != uin)
+            throw new InvalidOperationException("共享内存 UIN 回读校验失败。");
+        if (U32(tokenRecord) != NativeTokenLength)
+            throw new InvalidOperationException("共享内存票据长度回读校验失败。");
+        if (U32(processPidRecord) != 4 || U32(processPidRecord + 4) != pid)
+            throw new InvalidOperationException("共享内存 PID 嵌套结构回读校验失败。");
+
         return data;
     }
 
@@ -87,8 +98,7 @@ internal static class Local110ClientLauncher
 
         public void Dispose()
         {
-            mapping?.Dispose();
-            mapping = null;
+            Interlocked.Exchange(ref mapping, null)?.Dispose();
             nint handle = Interlocked.Exchange(ref process, nint.Zero);
             if (handle != nint.Zero) CloseHandle(handle);
         }
@@ -218,6 +228,7 @@ internal static class Local110ClientLauncher
                 continue;
             entries[key] = val;
         }
+        entries["__COMPAT_LAYER"] = "RunAsInvoker";
         var sb = new StringBuilder();
         foreach (var kv in entries)
             sb.Append(kv.Key).Append('=').Append(kv.Value).Append('\0');

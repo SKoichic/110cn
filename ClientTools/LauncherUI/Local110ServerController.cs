@@ -193,7 +193,35 @@ internal static class Local110ServerController
             }
         }
 
+        await EnsureGatewayAsync(serverDirectory, onStage, ct);
         onStage($"110CN 服务端已就绪（端口 {channelPort}）");
+    }
+
+    public static async Task EnsureGatewayAsync(string serverDirectory, Action<string> onStage, CancellationToken ct)
+    {
+        string gatewayExe = Path.Combine(serverDirectory, "gateway", "HF100.CloudGateway.exe");
+        if (!File.Exists(gatewayExe)) return;
+        if (!Local110GatewaySession.TryReadEndpoint(serverDirectory, out var endpoint))
+            throw new InvalidOperationException("服务端 env.ps1 缺少网关地址，无法注册或登录。");
+        if (IsPortListening(endpoint.Port)) return;
+
+        onStage("正在启动本地网关…");
+        string logDir = Path.Combine(serverDirectory, "runtime", "logs");
+        Directory.CreateDirectory(logDir);
+        var start = new ProcessStartInfo(gatewayExe)
+        {
+            WorkingDirectory = Path.GetDirectoryName(gatewayExe)!,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        ApplyPackEnvironment(start, serverDirectory);
+        var process = Process.Start(start) ?? throw new InvalidOperationException("无法启动 HF100.CloudGateway.exe。");
+        _ = PumpStreamAsync(process.StandardOutput, Path.Combine(logDir, "gateway.out.log"), null);
+        _ = PumpStreamAsync(process.StandardError, Path.Combine(logDir, "gateway.err.log"), null);
+        if (!await WaitPortAsync(endpoint.Port, 60, ct))
+            throw new TimeoutException($"本地网关启动超时（端口 {endpoint.Port} 未就绪），请查看 runtime\\logs\\gateway.err.log。");
     }
 
     public static async Task StopAsync(string serverDirectory, Action<string> onStage, CancellationToken ct)

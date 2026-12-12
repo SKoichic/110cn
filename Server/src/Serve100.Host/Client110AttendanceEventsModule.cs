@@ -283,16 +283,9 @@ public static class Client110AttendanceEventsModule
         }
         else if (!outcome.Accepted && !string.IsNullOrWhiteSpace(outcome.Reason))
         {
+            // 战令助力是进城同步里的自动投影，不是玩家主动操作；拒绝原因只记日志，
+            // 不要再弹公告（曾把存储层的英文说明直接弹给玩家）。
             await context.RecordResultAsync("Client110BattlePassSocialRejected", outcome.Reason);
-            string notice = outcome.Reason is "AttendanceEventsPrepare" or "AssetsPrepare" or "PersistenceFailure"
-                ? "战令助力状态保存失败，请稍后重试"
-                : PlayerFacingReason(outcome.Reason);
-            await Client110FestivalItemsModule.SendNoticeAsync(
-                context,
-                LocalServerNoticePackets.Opcode,
-                sequence,
-                LocalServerNoticePackets.Announcement(notice),
-                token);
         }
         return true;
     }

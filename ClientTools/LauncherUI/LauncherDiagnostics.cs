@@ -6,9 +6,7 @@ namespace S9A1.LauncherUI;
 
 internal static class LauncherDiagnostics
 {
-    internal static string DirectoryFor(string root) => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "S9A1", "LauncherUI", "logs",
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(root).ToLowerInvariant())))[..24]);
+    internal static string DirectoryFor(string root) => LauncherPaths.LogsFor(root);
 
     internal static string CreateLog(string root, string operation)
     {

@@ -1,0 +1,120 @@
+# 110CN 单机登录器与 SQLite 服务端交付纪要
+
+记录 2026-12-11 至 2026-12-12 两次本地会话的结论、成品和尚未验收的部分。本文是交付纪要。登录器行为以 `ClientTools/LauncherUI` 为准，存储行为以 [存储](../Modules/Storage.md) 和 [冒险团](../Modules/Adventure.md) 为准，进游戏选角以 [账号角色](../Modules/Entry.md) 为准。
+
+两次会话：
+
+- 登录器评估与第一期实现，随后在 `dev` 上套用 100CN 界面并打出可拷走的包。
+- 单机服务端重建、SQLite 存档、登录器接管启停，以及频道、冒险团名称、进入游戏三处运行故障。
+
+本地分支是 `feat/standalone_sqlite`。下列提交都只在本地，没有推送远端。
+
+## 登录器
+
+100CN 登录器目录后来放在 `artifacts/DNF100CNLauncher`。它的界面和操作可以参照，程序本身不能改造成 110CN 登录器：核心 DLL 和自带服务端带有保护壳，包内文件有签名清单，启动方式绑定 100CN 的注入宿主和自带服务端。110CN 客户端使用零注入的 TCLS 共享内存，服务端是本仓库的 `Serve100.Host`。
+
+因此在已有的 `ClientTools/LauncherUI` 上重做。第一期本地提交 `e0bfae4`：
+
+- 一键启停探测到的 `dist/WinServer110-*` 服务端，停止时先 `--request-stop`。
+- 用 TCLS 共享内存拉起 `DNF.exe`。
+- L1 资源包 MOD。用户确认客户端没有 `NpkIndex.etc`，NPK 按文件名从上到下读，并保留先读到的 img 路径；原版首包是 `sprite.NPK`。应用时按优先级命名为 `!mod_001_<包名>_<原名>.npk`，使 MOD 排在 `sprite.NPK` 之前。视频替换前备份，状态写在客户端 `extend` 下。游戏运行中不允许应用或还原。
+- WebView2 界面按 100CN 登录器的舞台、状态条、开始游戏和设置/工具/MOD 弹窗组织。
+
+可移动包发布到 `dist/new_launcher`。目标机器需要系统自带的 WebView2 Runtime，不需要再装 .NET 10。
+
+随后切到 `dev`，把 100CN WebUi 的布局和素材接到已有 110CN 登录器上，提交 `f1f47ee`，并再次覆盖 `dist/new_launcher`。当时主程序约 123 MB，旁边仍有 `wwwroot`。
+
+并入单机分支之后继续改了三处，提交分别是：
+
+| 提交 | 内容 |
+| --- | --- |
+| `9b62717` | 开始游戏时，本机已有账号则直接登录，否则先注册再登录，再用网关票据按 TCLS 拉起客户端。窗口按屏幕工作区缩放，四边可拖动。发布目录只留一个可执行文件。 |
+| `f106d9d` | 单体包打开后界面空白且无法拖动。界面资源先释放到本地目录，再交给 WebView2。 |
+| `87efacd` | 控制面板接管单机端。默认服务端是登录器同目录的 `Server`。可以开始/关闭游戏、单独启停服务、选择目录、保存连接地址和账号、备份恢复 SQLite 存档、做启动检查和打开日志。 |
+
+账号记录在 `%LOCALAPPDATA%\S9A1\LauncherUI\standalone-account.json`。客户端仍是同一套，切换服务端时改连接地址、账号和服务端目录。同一台机器上单机服务和可部署服务都使用 `28001` 与 `28019`，不能同时占用。
+
+## 单机服务端
+
+12 月 11 日把当时 `main` 的 `2715fcd` 重新发布进 `dist/WinServer110-20261211-0`，保留包内配置、PVF 和 MySQL 运行库。旧包里的 GM 技能点/特性点设置不在源码中，已按旧包行为补回并提交 `77cadea`：只改当前技能页，范围 0–65535，`-1` 表示该项不改，与当前值相同则拒绝。Host 与网关都按 win-x64 自包含 Release 替换，逐文件哈希与发布结果一致。手动更新步骤写在 `dist/手动更新服务端包流程.md`，该目录被 Git 忽略。本机打包的运行时是 .NET 10.0.11，旧包是 10.0.15。
+
+12 月 12 日单机本地账号改为可选 SQLite，提交 `fe9d672`。仓库默认配置和云服仍使用 MySQL。单机在 `local.json` 中设置：
+
+```json
+{
+  "Storage": {
+    "Provider": "Sqlite",
+    "Sqlite": { "Path": "saves/standalone.sqlite" }
+  }
+}
+```
+
+> 库名已在下文《本轮续修》中改为 `saves/DNFLocalServer.sqlite3`；旧库在目标库不存在时整库搬迁一次。
+
+启动时自动建库。当时结构升到 local-entry v36，职业包含弓箭手。关闭时做 WAL checkpoint；转移存档要先停服，再复制 `saves/standalone.sqlite`。本地登录、选角、城镇、背包、商店和玩家邮件走 SQLite。公会、拍卖、团本账本和部分 110CN 扩展进度当时为空读，写入会拒绝。验证包括 Host Release 构建、smoke 23/23、独立库建库与冷读。游戏内登录当时未观察。
+
+SQLite 成品在 `dist/WinServer110-SQLite-20261212`。`start.bat` 与 `stop.bat` 使用相对路径。最初监听 `127.0.0.1:7001` 和 `10019`，随后为了和可部署端共用同一套客户端，改为频道 `28001`、游戏 `28019`，附加频道口一并对齐。用户实际运行的目录是 `D:\MySpace\DNF\WinServer110-SQLite-20261212`。
+
+## 三处运行故障
+
+这三处都发生在上述 SQLite 目录，客户端由 `dist/new_launcher` 拉起。
+
+1. **无限连接频道。** 客户端已经连上 `127.0.0.1:28001`，服务端反复下发频道目录，没有游戏连接。110CN 自动选频会跳过 `127.0.0.1`。登录器和 Host 改为自动使用带默认网关的本机 IPv4。当时选中的是 `192.168.0.167`，频道、游戏和附加频道都在这个地址监听。提交 `a9ecc16`。用户随后进入了创建角色界面。
+
+2. **冒险团名称显示「请重试」。** 创建角色阶段的 `C1436` 名称检查返回错误码 3。名称本身合法。SQLite 存储没有实现冒险团保存，检查在校验名称之前就被拒绝。已补上 `ILocalAdventureStore`：local-entry 第 37 步创建 `local_account_adventure`，检查和创建都写入该表。临时库用「李剑出鞘」完成写入和读回。用户随后成功保存名称「利剑出鞘」。
+
+3. **进入游戏显示网络连接中断。** 选角包 `C4` 被判定租约丢失后断开。角色「Me、魔神」创建在赛丽亚房间 `38/1` 的旧坐标 `450,234`。110CN 资源出生点是同一房间的 `561,234`。选角会把角色挪到资源出生点，SQLite 却不允许已经在房间内的角色改变坐标。该检查已与 MySQL 对齐：人已经在房间内时可以落到资源出生点，场景状态保持不变。用当时存档的副本复现，保存成功，坐标变为 `561,234`，角色版本从 0 变为 1。
+
+后两处修复已替换运行目录中的 `Serve100.Infrastructure.dll`，并重新拉起 Host。修复结束时频道 `192.168.0.167:28001` 正在监听。角色和冒险团名称都还在，不需要重建。游戏内是否进入城镇尚未观察。
+
+这两处源码改动在写本文时还未提交：
+
+- `Server/src/Serve100.Infrastructure/Storage/Sqlite/SqliteStateStore.Adventure.cs`
+- `Tool/LegacySqliteImport/PublishedSqlite/SqliteSchemaMigrations.cs`
+- `Server/src/Serve100.Infrastructure/Storage/Sqlite/SqliteStateStore.LocalEntry.cs`
+- `Docs/Modules/Adventure.md`
+
+## 待验收
+
+- 重新打开 `dist/new_launcher/DNF110CNLauncherUI.exe`（原名 `S9A1LauncherUI.exe`），进入已有角色「Me、魔神」，确认能够进入城镇。
+- 控制面板的启停、存档备份和 MOD 应用仍以游戏内结果为准。此前自动验证覆盖了编译、端口监听和存档读写，没有覆盖客户端画面。
+- 单机 SQLite 的 GM 页面可以打开，物品发放以及公会、拍卖、团本账本仍未按 SQLite 交付。
+
+## 本轮续修：登录器标识与选角后黑屏
+
+三项修复：登录器图标与产物名，单机库名与登录器配置目录，选角进游戏后的黑屏。前两项是交付形态调整，第三项是 SQLite 单机服务端的运行故障。
+
+### 登录器标识
+
+- 图标：`wwwroot/assets/DNF.ico` 通过 csproj 的 `ApplicationIcon` 写进 exe；窗口图标由 `LauncherIcon` 从同一份嵌入资源读取，键名走 `LauncherUiAssets` 已有的斜杠规范化。
+- 产物名：`AssemblyName` 改为 `DNF110CNLauncherUI`，发布产物是 `DNF110CNLauncherUI.exe`。`Tool/Launcher-UI.ps1`、`Tool/Test-LauncherUIStartup.ps1`、`Tool/Publish-Original.ps1` 三处入口同步改名。
+- 配置目录：新增 `LauncherPaths`，登录器全部私有状态放在可执行文件旁的 `.DNF110CNLauncher`：`settings.json`、`standalone-account.json`、`catalogs/`、`logs/`、`ui/`、`webview2/`。旧版写在 `%LOCALAPPDATA%\S9A1\LauncherUI` 的同名文件在首次运行时复制过来；只有 exe 目录不可写时才退回该用户目录。单实例互斥名改为 `Local\DNF110CNLauncherUI_<项目根摘要>`。
+- 单机库名：默认存档改为 `saves/DNFLocalServer.sqlite3`，登录器的缺省值和存档备份命名同步；备份识别同时接受 `.sqlite3` 与旧的 `.sqlite`。
+
+### 选角后黑屏的根因
+
+之前的记录把这类问题归到「SQLite 字段类型与 MySQL 不同」。实际抓到的证据不是类型转换，而是**执行器没有接线**：
+
+- 单机 SQLite 把持久化契约拆在两个 owner 上：`SqliteStateStore` 持有账号、资产、邮件等，`SqliteStandaloneStores` 持有公会、团本和 110CN 扩展契约。
+- `Program.Executors.cs` 用 `assets is IClient110AttendanceEventsStore` 这类对象类型判定来接扩展执行器。MySQL 下 `ILocalAssetsStore` 就是唯一实现全部契约的 `MySqlStateStore`，判定成立；SQLite 下 `ILocalAssetsStore` 解析到 `SqliteStateStore`，判定恒为 false，于是 17 处 `assets is …` 判定和 6 处 `(IXStore)assets` 强制转换全都不成立，扩展执行器没有接进链条。
+- 客户端选角成功后立刻发 `C680`（累积在线得好礼）。命令落到链条末端的 `FoundationExecutor`，抛出 `NotSupportedException: Gameplay command is PENDING`，Host 按未处理异常关闭游戏连接。`frames` 记录为 `DispatchFailed … PENDING` 紧跟一条 `ConnectionFailure`，客户端就停在背景黑屏、鼠标无响应。
+
+修复：`Program.Executors.cs` 新增本地 `Store<T>()`，先向 DI 要契约，取不到再退回 `assets` 的对象判定；上面 23 处判定统一改用它。MySQL 下两条路径返回同一实例，行为不变；SQLite 下扩展开关由 DI 返回 `SqliteStandaloneStores`。`SqliteStandaloneStores` 里未实现的写入仍抛 `InvalidDataException`，执行器会把它转成业务拒绝并回失败 ACK（例如 C680 的 7 字节失败包），不再断开连接。
+
+### 库名迁移
+
+`SqliteRuntimeConfiguration` 缺省路径改为 `saves/DNFLocalServer.sqlite3`。目标库不存在且旧的 `saves/standalone.sqlite` 存在时整库搬迁一次（连带 `-wal`/`-shm`），目标库已存在则绝不覆盖。存档仍是同一个文件，只是改了名字。
+
+### 验证
+
+- Server Release 与登录器 Release 构建 0 警告 0 错误。
+- `Tool/Commands/TEST.bat --group storage,entry`：48/48 通过，2867 断言。
+- 部署到用户运行目录后，首次启动把 `saves/standalone.sqlite` 迁成 `saves/DNFLocalServer.sqlite3`（233472 字节原样保留），`FoundationReady`，频道 `192.168.0.167:28001` 与游戏 `192.168.0.167:28019` 监听，随后 `--request-stop` 正常退出；替换的是 `Serve100.Host.dll` 与 `Serve100.Infrastructure.dll`。
+- 登录器产物 63.6 MB，`DNF.ico` 已是 exe 图标（`ExtractAssociatedIcon` 取到 32×32 的 DNF 图标）。
+
+### 待验收
+
+- 游戏内：登录器开始游戏、选角、进入城镇。`Server/runtime/logs/server/<RunId>/events.jsonl` 应出现 `Client110HoneyTimeSynced` 一类结果，不再出现 `Gameplay command is PENDING`。
+- 打开登录器确认窗口图标，并确认 exe 旁生成 `.DNF110CNLauncher`。
+- 公会、拍卖、团本账本和部分 110CN 扩展进度仍是空读或写入拒绝；这些功能本轮没有实现。
+- 还有三个契约在单机 SQLite 下没有任何存储实现：`ILocalMedalGemStore`、`ILocalAdventurePurchaseStore`、`ILocalClient110AccountFlagStore`。它们的执行器在两种存储下都靠 `assets` 对象判定接线，SQLite 下仍判定不成立，相关请求会落到未处理命令并断开游戏连接。这是本轮之外的缺口，需要先决定这三项在单机是否保留再补存储。

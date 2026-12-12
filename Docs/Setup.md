@@ -63,13 +63,13 @@ ClientDelegatedCombatEnabled明确启用旧服本地战斗模式：客户端计�
   "Storage": {
     "Provider": "Sqlite",
     "Sqlite": {
-      "Path": "saves/standalone.sqlite"
+      "Path": "saves/DNFLocalServer.sqlite3"
     }
   }
 }
 ```
 
-该模式启动时自动建库并升级结构，存档就是这一个 SQLite 文件。停服用日常关闭入口，确认进程退出后再复制 `saves/standalone.sqlite`。单机登录器默认读取自身目录下的 `Server` 文件夹，频道端口和游戏端口与可部署端一致；本机原生票据入场使用 `Server:StandaloneNativeEntry`，存档账号仍是 `local`。云服、网关登录和公网直连 TLS 仍必须使用 MySQL。公会、拍卖、团本账本及部分 110CN 扩展进度尚未写入 SQLite，相关操作会拒绝而不是丢档。
+该模式启动时自动建库并升级结构，存档就是这一个 SQLite 文件。`Path` 省略时缺省为 `saves/DNFLocalServer.sqlite3`；改名前的默认 `saves/standalone.sqlite` 会在目标库不存在时整库搬迁一次。停服用日常关闭入口，确认进程退出后再复制 `saves/DNFLocalServer.sqlite3`。单机登录器（产物 `DNF110CNLauncherUI.exe`）默认读取自身目录下的 `Server` 文件夹，全部登录器状态写在自身目录的 `.DNF110CNLauncher` 下；频道端口和游戏端口与可部署端一致；本机原生票据入场使用 `Server:StandaloneNativeEntry`，存档账号仍是 `local`。云服、网关登录和公网直连 TLS 仍必须使用 MySQL。公会、拍卖、团本账本及部分 110CN 扩展进度尚未写入 SQLite，相关操作会拒绝而不是丢档。
 
 新服需先准备空 schema，再执行发布说明中的准备和初始化步骤。现有存档按迁移计划封存、转换和核对后使用。两种流程都在激活门禁打开后启动 Host。个人配置、凭据、数据库、备份和运行日志保存在本机授权目录。参见[发布入口](PublishedReadme.md)、[存储合同](Modules/Storage.md)和[迁移计划](Plans/2026-11-10-mysql/PLAN.md)。
 

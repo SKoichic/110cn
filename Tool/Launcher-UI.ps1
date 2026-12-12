@@ -34,7 +34,7 @@ function Test-LauncherUIPackage([string]$Directory,$Manifest) {
         if(!$path.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase) -or ![IO.File]::Exists($path) -or
             (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $file.SHA256){return $false}
     }
-    foreach($required in @('S9A1LauncherUI.exe','S9A1LauncherUI.dll','S9A1LauncherUI.deps.json','S9A1LauncherUI.runtimeconfig.json','wwwroot/index.html','Updater.ps1')) {
+    foreach($required in @('DNF110CNLauncherUI.exe','DNF110CNLauncherUI.dll','DNF110CNLauncherUI.deps.json','DNF110CNLauncherUI.runtimeconfig.json','wwwroot/index.html','Updater.ps1')) {
         if(!@($Manifest.Files | Where-Object {$_.Path -ceq $required}).Count){return $false}
     }
     return $true
@@ -54,7 +54,7 @@ function Get-LauncherUIPackage([string]$Root,[switch]$Force) {
         try{$current=Read-LauncherUIJson $pointer}catch{$current=$null}
         if(!$Force -and $current -and $current.BuildId -cmatch '^[0-9a-f]{32}$' -and $current.SourceDigest -eq $digest) {
             $directory=Join-Path $work ($current.BuildId+'/publish')
-            if(Test-LauncherUIPackage $directory $current){return (Join-Path $directory 'S9A1LauncherUI.exe')}
+            if(Test-LauncherUIPackage $directory $current){return (Join-Path $directory 'DNF110CNLauncherUI.exe')}
         }
         $id=[guid]::NewGuid().ToString('N');$run=Join-Path $work $id;$output=Join-Path $run 'publish'
         [void][IO.Directory]::CreateDirectory($output)
@@ -66,7 +66,7 @@ function Get-LauncherUIPackage([string]$Root,[switch]$Force) {
         $manifest=[ordered]@{Schema=1;BuildId=$id;SourceDigest=$digest;Files=$files}
         if(!(Test-LauncherUIPackage $output $manifest)){throw '新版登录器产物不完整；未更新当前版本。'}
         Write-LauncherUIJson $pointer $manifest
-        return (Join-Path $output 'S9A1LauncherUI.exe')
+        return (Join-Path $output 'DNF110CNLauncherUI.exe')
     }finally{$lease.Dispose()}
 }
 function Get-LauncherUIArguments([string]$Root,[string]$Mode,[string]$ClientDirectory,[bool]$NoCapture,[int]$ReadyTimeoutSeconds,[string]$StoppedDataBackup) {
@@ -83,7 +83,7 @@ function Stop-LauncherUI([string]$Root) {
     $prefix=[IO.Path]::GetFullPath((Join-Path $Root 'Work/LauncherUI')).TrimEnd('\')+'\'
     if(!(Same-Path $receipt.Root $Root) -or !$receipt.Process -or
         !$receipt.Process.ExecutablePath.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase) -or
-        [IO.Path]::GetFileName($receipt.Process.ExecutablePath) -cne 'S9A1LauncherUI.exe'){throw '登录器进程收据不属于当前仓库。'}
+        [IO.Path]::GetFileName($receipt.Process.ExecutablePath) -cne 'DNF110CNLauncherUI.exe'){throw '登录器进程收据不属于当前仓库。'}
     $live=Match-Identity $receipt.Process
     if($live) {
         if($live.CommandLine -cne $receipt.Process.CommandLine){throw '登录器启动参数发生变化；未关闭进程。'}

@@ -32,9 +32,7 @@ internal static class LauncherUiAssets
         if (Files.Count == 0 || !Files.ContainsKey("index.html"))
             throw new InvalidOperationException("登录器界面资源没有打进程序。");
 
-        string root = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "S9A1", "LauncherUI", "ui");
+        string root = LauncherPaths.UiPath;
         string stamp = string.Join('\n', Files
             .OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase)
             .Select(pair => pair.Key + ":" + pair.Value.Length.ToString()));

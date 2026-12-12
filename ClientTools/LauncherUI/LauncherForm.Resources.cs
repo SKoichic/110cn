@@ -74,7 +74,7 @@ internal sealed partial class LauncherForm
             timeout.Token.ThrowIfCancellationRequested();
             var host = ResolveHostCommand();
             if (host is null) throw new FileNotFoundException("找不到 Serve100.Host，无法使用共享 PVF 解析器。");
-            var output = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "S9A1", "LauncherUI", "catalogs", Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(root.ToLowerInvariant())))[..24], "gm-catalog.json");
+            var output = Path.Combine(LauncherPaths.CatalogsFor(root), "gm-catalog.json");
             Directory.CreateDirectory(Path.GetDirectoryName(output)!);
             var start = new ProcessStartInfo(host.Value.FileName)
             {

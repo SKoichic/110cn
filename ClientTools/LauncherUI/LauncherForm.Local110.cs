@@ -343,7 +343,7 @@ internal sealed partial class LauncherForm
     {
         string hostRoot = server110Status.GameDirectory;
         if (string.IsNullOrWhiteSpace(hostRoot)) return "";
-        string relative = "saves/standalone.sqlite";
+        string relative = "saves/DNFLocalServer.sqlite3";
         foreach (string name in new[] { "local.json", "server.json" })
         {
             string path = Path.Combine(hostRoot, "config", name);
@@ -370,7 +370,9 @@ internal sealed partial class LauncherForm
         var rows = new List<object>();
         if (Directory.Exists(backups))
         {
-            foreach (string file in Directory.GetFiles(backups, "*.sqlite").OrderByDescending(File.GetLastWriteTimeUtc))
+            foreach (string file in Directory.GetFiles(backups)
+                         .Where(file => SaveExtension(file) is not null)
+                         .OrderByDescending(File.GetLastWriteTimeUtc))
             {
                 var info = new FileInfo(file);
                 rows.Add(new
@@ -404,7 +406,7 @@ internal sealed partial class LauncherForm
         if (!File.Exists(save)) { Toast("还没有可备份的存档。"); return; }
         string backups = Path.Combine(Path.GetDirectoryName(save)!, "backups");
         Directory.CreateDirectory(backups);
-        string target = Path.Combine(backups, "standalone-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".sqlite");
+        string target = Path.Combine(backups, "DNFLocalServer-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + SaveExtension(save));
         File.Copy(save, target, overwrite: false);
         CopySaveSidecar(save, target);
         SendState();
@@ -433,7 +435,7 @@ internal sealed partial class LauncherForm
         Directory.CreateDirectory(Path.GetDirectoryName(save)!);
         if (File.Exists(save))
         {
-            string keep = Path.Combine(backups, "before-restore-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".sqlite");
+            string keep = Path.Combine(backups, "before-restore-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + SaveExtension(save));
             File.Copy(save, keep, overwrite: false);
             CopySaveSidecar(save, keep);
         }
@@ -447,7 +449,7 @@ internal sealed partial class LauncherForm
     {
         Refresh110Status();
         if (serverUp || gameRunning) { Toast("请先关闭游戏和本地服务，再更换存档。"); return; }
-        using var dialog = new OpenFileDialog { Title = "选择要沿用的单机存档", Filter = "SQLite 存档 (*.sqlite)|*.sqlite|所有文件|*.*", CheckFileExists = true };
+        using var dialog = new OpenFileDialog { Title = "选择要沿用的单机存档", Filter = "SQLite 存档 (*.sqlite3;*.sqlite)|*.sqlite3;*.sqlite|所有文件|*.*", CheckFileExists = true };
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
         string save = StandaloneSavePath();
         Directory.CreateDirectory(Path.GetDirectoryName(save)!);
@@ -464,6 +466,14 @@ internal sealed partial class LauncherForm
         if (string.IsNullOrWhiteSpace(save)) { Toast("尚未找到单机服务端。"); return; }
         OpenFolder(Path.GetDirectoryName(save)!);
     }
+
+    /// <summary>按扩展名识别存档文件；WAL/SHM 侧车（x.sqlite3-wal）不算存档，备份沿用同名后缀。</summary>
+    private static string? SaveExtension(string file) => Path.GetExtension(file).ToLowerInvariant() switch
+    {
+        ".sqlite" => ".sqlite",
+        ".sqlite3" => ".sqlite3",
+        _ => null
+    };
 
     private static void CopySaveSidecar(string source, string target)
     {

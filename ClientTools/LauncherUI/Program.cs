@@ -26,9 +26,7 @@ internal sealed partial class LauncherForm : Form
     private static readonly Version CurrentVersion = ResolveCurrentVersion();
     private static string CurrentVersionText => CurrentVersion.ToString(3);
     private readonly WebView2 view = new() { Dock = DockStyle.Fill };
-    private readonly string settingsPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "S9A1", "LauncherUI", "settings.json");
+    private readonly string settingsPath = LauncherPaths.SettingsPath;
 
     private readonly string root;
     private readonly LauncherStartup startup;
@@ -60,16 +58,18 @@ internal sealed partial class LauncherForm : Form
     public LauncherForm(string[] args)
     {
         Text = "DNF 110CN · 本地登录器";
+        Icon = LauncherIcon.Load();
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterScreen;
         FitWindowToScreen();
         root = ResolveRoot(args);
         startup = LauncherStartup.Parse(args);
-        var mutexName = "Local\\S9A1LauncherUI_" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(root.ToLowerInvariant())))[..24];
+        LauncherPaths.MigrateLegacy();
+        var mutexName = "Local\\DNF110CNLauncherUI_" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(root.ToLowerInvariant())))[..24];
         instanceMutex = new Mutex(true, mutexName, out var ownsMutex);
         if (!ownsMutex)
         {
-            MessageBox.Show(this, "S7 登录器已经在运行。", "S7 登录器", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, "DNF 110CN 登录器已经在运行。", "DNF 110CN 登录器", MessageBoxButtons.OK, MessageBoxIcon.Information);
             Shown += (_, _) => Close();
             return;
         }
@@ -174,7 +174,7 @@ internal sealed partial class LauncherForm : Form
     {
         try
         {
-            var userData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "S9A1", "LauncherUI", "WebView2");
+            var userData = LauncherPaths.WebView2Path;
             var env = await CoreWebView2Environment.CreateAsync(null, userData);
             await view.EnsureCoreWebView2Async(env);
             var core = view.CoreWebView2;

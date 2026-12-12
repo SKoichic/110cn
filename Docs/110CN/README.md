@@ -9,6 +9,7 @@
 1. **[UNPACK_AND_BASELINE.md](UNPACK_AND_BASELINE.md)** — 版本基线核对总表、现有解包产物全景地图、不同场景选图决策矩阵、100 vs 110 PVF 错位说明，以及**阶段四：定点脱虚拟化 / 去混淆准入规范与登记模板**。
 2. **[PROTOCOL_INDEX_110CN.md](PROTOCOL_INDEX_110CN.md)** — 12 大功能域“触发入口/按钮 → C2S 请求包 → 服务端处理 → S2C 回包 → 客户端消费者 RVA → 实测帧与测试覆盖”全链路协议总览，以及基于实测 `frames.jsonl` 的未适配/静默旁路高频缺口清单。
 3. **[GHIDRA_WORKFLOW.md](GHIDRA_WORKFLOW.md)** — Ghidra 12.1 持久化分析工程 `DNF110CN.gpr`（ImageBase `0x140000000`）的打开方式、按需局部反编译（防 232MB 全量分析卡死）技巧，以及符号批量导入/导出操作手册。
+4. **[2026-12-12-standalone-sessions.md](2026-12-12-standalone-sessions.md)** — 2026-12-11 至 12 日两次会话的单机登录器与 SQLite 服务端交付纪要。协议、存储和登录器的现行行为仍以所属模块文档和源码为准。
 
 ## 110CN 终局玩法协议与模块速查（81/82/83/84）
 

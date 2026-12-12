@@ -81,7 +81,7 @@ $script:builds=0;$script:failPublish=$false;$script:mutate=$false
 function Publish-LauncherUI([string]$Root,[string]$Directory,[string]$Artifacts) {
     $script:builds++
     if($script:failPublish){throw 'Synthetic publish failure'}
-    foreach($name in @('S9A1LauncherUI.exe','S9A1LauncherUI.dll','S9A1LauncherUI.deps.json','S9A1LauncherUI.runtimeconfig.json','wwwroot/index.html','Updater.ps1')) {
+    foreach($name in @('DNF110CNLauncherUI.exe','DNF110CNLauncherUI.dll','DNF110CNLauncherUI.deps.json','DNF110CNLauncherUI.runtimeconfig.json','wwwroot/index.html','Updater.ps1')) {
         $file=Join-Path $Directory $name;[void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($file));[IO.File]::WriteAllText($file,'synthetic '+$script:builds)
     }
     if($script:mutate){[IO.File]::WriteAllText((Join-Path $Root 'ClientTools/LauncherUI/Program.cs'),'changed during publish')}
@@ -122,7 +122,7 @@ Assert ($script:stops -eq 1 -and ![IO.File]::Exists($receiptPath)) 'Owned UI was
 $script:live=[pscustomobject]@{ProcessId=123;StartedUtcTicks=200;ExecutablePath=$fourth;CommandLine='synthetic command'}
 Save-Receipt;Stop-LauncherUI $synthetic
 Assert ($script:stops -eq 1) 'Reused PID was stopped'
-$script:live=[pscustomobject]@{ProcessId=123;StartedUtcTicks=100;ExecutablePath='E:\foreign\S9A1LauncherUI.exe';CommandLine='synthetic command'}
+$script:live=[pscustomobject]@{ProcessId=123;StartedUtcTicks=100;ExecutablePath='E:\foreign\DNF110CNLauncherUI.exe';CommandLine='synthetic command'}
 Save-Receipt;Stop-LauncherUI $synthetic
 Assert ($script:stops -eq 1) 'Foreign image was stopped'
 $script:live=[pscustomobject]@{ProcessId=123;StartedUtcTicks=100;ExecutablePath=$fourth;CommandLine='changed command'}

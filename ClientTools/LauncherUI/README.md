@@ -25,7 +25,9 @@ dotnet run --project .\ClientTools\LauncherUI\LauncherUI.csproj
 dotnet publish .\ClientTools\LauncherUI\LauncherUI.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o .\Work\LauncherUI
 ```
 
-发布后运行 `Work\LauncherUI\S9A1LauncherUI.exe`。发布目录的上级目录需要包含 S9A1 发布包的 `Serve100.Host.exe`、`Start-Game.ps1`、`ClientTools` 和 `Server`；源码运行时用 `--root` 指定仓库根目录。
+发布后运行 `Work\LauncherUI\DNF110CNLauncherUI.exe`（程序集名与产物品名都是 `DNF110CNLauncherUI`，图标取 `wwwroot/assets/DNF.ico`，同时写入 exe 与窗口图标）。发布目录的上级目录需要包含 S9A1 发布包的 `Serve100.Host.exe`、`Start-Game.ps1`、`ClientTools` 和 `Server`；源码运行时用 `--root` 指定仓库根目录。
+
+登录器全部私有状态写在可执行文件旁的 `.DNF110CNLauncher`：`settings.json`、`standalone-account.json`、`catalogs/`、`logs/`、`ui/` 和 `webview2/`。整个发布目录因此可以直接拷走；旧版本写在 `%LOCALAPPDATA%\S9A1\LauncherUI` 的同名文件第一次运行时复制过来。只有 exe 所在目录不可写时才退回该用户目录。
 
 ## 服务端开关与状态
 
@@ -41,7 +43,7 @@ PVF 校验及 GM 索引在独立子进程和后台任务中加载，不占用启
 
 左侧导航固定提供“GM 工具”和“同步服务端最新代码”，不再显示空的悬浮工具箱。GM 页面显示当前客户端目录；登录器启动时自动加载已选客户端的名称索引，打开 GM 页面时刷新角色列表，也可更换目录或重新解析。目录优先级为显式启动参数、项目运行配置（含环境变量覆盖）、登录器保存的目录。源码模式只将本项目的 `Server` 目录交给索引器，索引输出按项目隔离；切换客户端时清除旧目录的搜索结果和角色列表。
 
-支持物品名称的部分匹配、空格分隔的多个关键词，以及 ID / 路径搜索；结果显示名称、ID、类别和资源路径，完整匹配优先。超过 200 项显示总数并提示缩小范围。名称目录保存在 `%LOCALAPPDATA%/S9A1/LauncherUI/catalogs/<项目标识>/item-index.json`，绑定 PVF 内容 SHA-256、客户端解析配置摘要及解析器版本；每次加载核对内容，匹配则复用，变更或损坏则原子重建。内存字符索引按候选集合搜索，切换客户端时替换；没有名称的条目仍可按 ID / 路径查找。每个项目保留一份当前索引；上限为 60 万条、64 Mi 字符和 256 MiB 文件，单项名称最多 4096 字符，超限明确拒绝或将异常名称保留为无名项。索引是可删除重建的资源投影，不包含玩家存档。
+支持物品名称的部分匹配、空格分隔的多个关键词，以及 ID / 路径搜索；结果显示名称、ID、类别和资源路径，完整匹配优先。超过 200 项显示总数并提示缩小范围。名称目录保存在 `.DNF110CNLauncher/catalogs/<项目标识>/item-index.json`，绑定 PVF 内容 SHA-256、客户端解析配置摘要及解析器版本；每次加载核对内容，匹配则复用，变更或损坏则原子重建。内存字符索引按候选集合搜索，切换客户端时替换；没有名称的条目仍可按 ID / 路径查找。每个项目保留一份当前索引；上限为 60 万条、64 Mi 字符和 256 MiB 文件，单项名称最多 4096 字符，超限明确拒绝或将异常名称保留为无名项。索引是可删除重建的资源投影，不包含玩家存档。
 
 角色列表只读服务端配置的 MySQL 逻辑库。页面分别显示健康空库、尚未激活和库身份变化。名单绑定逻辑库 ID，发放请求沿用该 ID。账号须有 GM 权限。角色在线且在城镇时立即投递；服务端未启动或目标角色离线时，将稳定操作编号、目标角色和发放参数写入 `Server/runtime/gm-mail-outbox/<逻辑库ID>`（发布包为根目录 `runtime/gm-mail-outbox/<逻辑库ID>`），提示“离线投递已保存”。角色上线进入城镇后自动经过现有角色队列和邮件事务投递，不在离线时直接修改玩家数据库。成功提示包含目标角色、物品、数量和邮件号，确认永久收据后才报告成功；本次登录器会话中结果未确认的邮件必须用原参数重试，复用同一操作编号。角色重选、新建后重新打开 GM 页面刷新列表。装备数量为 1，道具数量遵守 PVF 堆叠上限；不支持的特殊实例由服务端拒绝。小晶体和灵魂共 12 类共享材料在邮件领取后进入账号固定共享槽，可跨角色读取；普通武器、称号、材料、配方、徽章、符文来源及宠物消耗品沿已支持附件规则发放。时装、宠物及宠物装备仍须使用游戏内 GM 专用发放，普通邮件入口明确拒绝。游戏内邮件显示和领取由用户验收。
 

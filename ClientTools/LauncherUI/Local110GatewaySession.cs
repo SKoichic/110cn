@@ -41,9 +41,7 @@ internal static class Local110GatewaySession
         if (endpoint.Fingerprint.Length != 64)
             throw new InvalidOperationException("缺少 tls\\fingerprint.txt，无法确认本地网关证书。");
 
-        string accountPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "S9A1", "LauncherUI", "standalone-account.json");
+        string accountPath = LauncherPaths.StandaloneAccountPath;
         bool existed = File.Exists(accountPath);
         AccountCredential credential = existed ? LoadCredential(accountPath) : CreateCredential();
 

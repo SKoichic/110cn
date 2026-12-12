@@ -42,6 +42,7 @@ internal sealed class LocalAradEconomyModule(LocalAdventureDirectory directory,L
             }
             await Send(1,packet.Opcode,packet.Opcode==1801?LocalAradEconomyPackets.Recruit(outcome.Results.Select(row=>(row.Id,row.Grade,row.Job,row.Grow,row.Duplicate)).ToArray()):[1]);
         }
-        return new("LocalAradEconomy",outcome.Status);
+        // 把错误码写进结果记录，日志里才能分辨是哪个门禁拒绝（3=资格/目录，19=位置或回执）。
+        return new("LocalAradEconomy",outcome.Error!=0?$"Rejected({outcome.Error})":outcome.Status);
     }
 }

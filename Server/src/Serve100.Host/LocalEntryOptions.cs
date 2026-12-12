@@ -67,7 +67,7 @@ public sealed class LocalEntryOptions
             throw new InvalidOperationException("Formal local entry and synthetic test modules require separate processes/databases");
         if (LocalAccountEnabled && string.IsNullOrWhiteSpace(ChannelScript))
             throw new InvalidOperationException("Gameplay:ChannelScript must name the external readonly matching channel script");
-        if(LocalAccountEnabled && !server.CloudDirectEnabled && !System.Net.IPAddress.Loopback.Equals(System.Net.IPAddress.Parse(server.Address)))
+        if(LocalAccountEnabled && !server.CloudDirectEnabled && !server.StandaloneNativeEntry && !System.Net.IPAddress.Loopback.Equals(System.Net.IPAddress.Parse(server.Address)))
             throw new InvalidOperationException("The matched local launcher, login and channel directory require Server:Address=127.0.0.1");
     }
 }

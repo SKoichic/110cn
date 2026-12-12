@@ -161,7 +161,7 @@ public sealed class TcpServer : IAsyncDisposable
         bool standaloneNative=options.StandaloneNativeEntry&&!options.CloudDirectEnabled&&client110DirectAdmission is not null
             &&cloudDirectAdmission is null&&cloudAdmission is null&&options.Client110BridgeEnabled;
         if(options.StandaloneNativeEntry&&!standaloneNative)
-            throw new InvalidOperationException("Standalone native entry requires exclusive loopback 110CN ticket admission.");
+            throw new InvalidOperationException("Standalone native entry requires exclusive local 110CN ticket admission.");
         if(!standaloneNative&&(options.CloudDirectEnabled!=hasDirectAdmission
             ||(cloudAdmission is not null&&hasDirectAdmission)
             ||(cloudDirectAdmission is not null&&client110DirectAdmission is not null)
@@ -256,6 +256,10 @@ public sealed class TcpServer : IAsyncDisposable
                     // Idle listeners own no quota. Each accept loop can hold at most one
                     // accepted socket while waiting, so overload does not spawn unbounded tasks.
                     socket=await listener.AcceptAsync(_stop.Token);socket.NoDelay=true;
+                    // A LAN address is needed for channel selection, not for remote play.
+                    if(_options.StandaloneNativeEntry && (socket.RemoteEndPoint is not IPEndPoint peer
+                        || peer.Address.ToString()!=_options.Address))
+                        continue;
                     Interlocked.Increment(ref _waitingForSlot);
                     try {await _slots.WaitAsync(_stop.Token);ownsSlot=true;}
                     finally {Interlocked.Decrement(ref _waitingForSlot);}

@@ -18,6 +18,7 @@
     <AllowedReferenceRelatedFileExtensions>.pdb</AllowedReferenceRelatedFileExtensions>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../Server/src/Serve100.Host/StandaloneAddress.cs" Link="StandaloneAddress.cs" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3179.45" />
     <PackageReference Include="System.Management" Version="10.0.0" />
     <None Remove="wwwroot\**\*" />

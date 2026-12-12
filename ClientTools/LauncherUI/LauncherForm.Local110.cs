@@ -12,6 +12,8 @@ internal sealed partial class LauncherForm
     private bool closingForLaunchHold;
     private Local110ServerController.ServerStatus server110Status = new(false, "", "", 28001, 28019, null, "尚未探测服务端");
     private string connectHost = "127.0.0.1";
+    private bool autoAddress;
+    private (string Channel, string Game) localAddresses = ("127.0.0.1", "127.0.0.2");
     private string connectAccount = "local";
     private string? lastDiagnosticPath;
     private string diagnosticError = "";
@@ -20,6 +22,9 @@ internal sealed partial class LauncherForm
     private void Refresh110Status()
     {
         server110Status = Local110ServerController.GetStatus(AppContext.BaseDirectory, serverPackDir);
+        autoAddress = Local110ServerController.IsSqlitePack(server110Status.ServerDirectory);
+        if (autoAddress && (!serverUp || !server110Status.Running))
+            localAddresses = Serve100.Host.StandaloneAddress.Resolve();
         bool actualServer = server110Status.Running;
         bool actualGame = Local110ClientLauncher.IsClientRunning(client);
         bool changed = actualServer != serverUp || (!busy && actualGame != gameRunning);
@@ -152,7 +157,12 @@ internal sealed partial class LauncherForm
             {
                 stage = $"正在用账号 {connectAccount} 签发单机登录票据…";
                 SendState();
-                admission = Local110ServerController.CreateStandaloneAdmission(dir, connectHost, connectAccount);
+                localAddresses = Serve100.Host.StandaloneAddress.Resolve();
+                var listeners = System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners();
+                if (!listeners.Contains(new System.Net.IPEndPoint(System.Net.IPAddress.Parse(localAddresses.Channel), server110Status.ChannelPort))
+                    || !listeners.Contains(new System.Net.IPEndPoint(System.Net.IPAddress.Parse(localAddresses.Game), server110Status.GamePort)))
+                    throw new InvalidOperationException("本机 IPv4 与单机服务监听地址不一致，请重启单机服务。");
+                admission = Local110ServerController.CreateStandaloneAdmission(dir, localAddresses.Channel, connectAccount);
             }
             else
             {
@@ -310,7 +320,7 @@ internal sealed partial class LauncherForm
 
     private void SaveConnect(JsonElement message)
     {
-        string host = Read(message, "host").Trim();
+        string host = autoAddress ? connectHost : Read(message, "host").Trim();
         string account = Read(message, "account").Trim();
         if (!System.Net.IPAddress.TryParse(host, out var ip) || ip.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork)
         {
@@ -326,7 +336,7 @@ internal sealed partial class LauncherForm
         connectAccount = account;
         SaveSettings();
         SendState();
-        Toast("已保存连接地址和账号。切换服务端时只需改这两项。");
+        Toast(autoAddress ? "已保存账号，单机地址自动获取。" : "已保存连接地址和账号。");
     }
 
     private string StandaloneSavePath()

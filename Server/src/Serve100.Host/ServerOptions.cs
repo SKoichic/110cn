@@ -16,8 +16,15 @@ public sealed class ServerOptions
     public string Address { get; set; } = "127.0.0.1";
     public bool CloudDirectEnabled {get;set;}
     public bool Client110BridgeEnabled { get; set; }
-    /// <summary>Loopback 110CN ticket entry for the SQLite standalone package. Cloud TLS stays off.</summary>
+    /// <summary>Same-machine 110CN ticket entry for SQLite.</summary>
     public bool StandaloneNativeEntry { get; set; }
+    private (string Channel, string Game)? standaloneEndpoints;
+    internal void ConfigureStandaloneAddress()
+    {
+        var endpoints = StandaloneAddress.Resolve();
+        standaloneEndpoints = endpoints;
+        (Address, AdvertisedAddress) = endpoints;
+    }
     public bool Client110StrictEndgameGates { get; set; }
     public bool Client110BakalTestCardCompletionEnabled { get; set; }
     /// <summary>Compatibility switch for the native, server-timed Bakal ending; no client completion patch is required.</summary>
@@ -101,7 +108,12 @@ public sealed class ServerOptions
             throw new InvalidOperationException("The production Bakal ending requires direct 110CN cloud entry.");
         if (Client110BakalEndingMovieSeconds is 0 or > 600 || Client110BakalEndingCardsSeconds is 0 or > 600)
             throw new InvalidOperationException("Bakal ending movie and card deadlines must be between 1 and 600 seconds.");
-        if(CloudDirectEnabled)
+        if(StandaloneNativeEntry)
+        {
+            if(!Client110BridgeEnabled || CloudDirectEnabled || standaloneEndpoints != (Address, AdvertisedAddress))
+                throw new InvalidOperationException("Standalone entry requires the automatically selected local IPv4 endpoints.");
+        }
+        else if(CloudDirectEnabled)
         {
             if(Client110BridgeEnabled)
             {
@@ -124,9 +136,7 @@ public sealed class ServerOptions
                 ||published.ToString()!=AdvertisedAddress||!IPAddress.IsLoopback(published))
                 throw new InvalidOperationException("110CN bridge binds and advertises loopback IPv4 addresses only");
         }
-        if(StandaloneNativeEntry&&(!Client110BridgeEnabled||CloudDirectEnabled))
-            throw new InvalidOperationException("Standalone native entry requires the loopback 110CN bridge and cannot enable cloud direct admission.");
-        if(!CloudDirectEnabled&&(!IPAddress.IsLoopback(ip)||AdvertisedAddress!="127.0.0.1"))
+        else if(!IPAddress.IsLoopback(ip)||AdvertisedAddress!="127.0.0.1")
             throw new InvalidOperationException("Local entry binds and advertises loopback only");
         if (ChannelPort is < 0 or > 65535 || GamePort is < 0 or > 65535
             || (ChannelPort == GamePort && ChannelPort != 0)) throw new InvalidOperationException("Use distinct channel/game ports");

@@ -578,7 +578,9 @@ internal sealed partial class LauncherForm : Form
             standalone = new
             {
                 server = server110Status.ServerDirectory,
-                host = connectHost,
+                autoAddress,
+                host = autoAddress ? localAddresses.Channel : connectHost,
+                gameHost = autoAddress ? localAddresses.Game : connectHost,
                 account = connectAccount,
                 channelPort = server110Status.ChannelPort,
                 gamePort = server110Status.GamePort
@@ -592,8 +594,8 @@ internal sealed partial class LauncherForm : Form
             },
             ports = new object[]
             {
-                new { role = "频道", endpoint = connectHost + ":" + server110Status.ChannelPort, listener = Local110ServerController.IsPortListening(server110Status.ChannelPort) ? "监听中" : "未监听", established = 0, foreign = false, idle = !serverUp },
-                new { role = "游戏", endpoint = connectHost + ":" + server110Status.GamePort, listener = Local110ServerController.IsPortListening(server110Status.GamePort) ? "监听中" : "未监听", established = 0, foreign = false, idle = !serverUp }
+                new { role = "频道", endpoint = (autoAddress ? localAddresses.Channel : connectHost) + ":" + server110Status.ChannelPort, listener = Local110ServerController.IsPortListening(server110Status.ChannelPort) ? "监听中" : "未监听", established = 0, foreign = false, idle = !serverUp },
+                new { role = "游戏", endpoint = (autoAddress ? localAddresses.Game : connectHost) + ":" + server110Status.GamePort, listener = Local110ServerController.IsPortListening(server110Status.GamePort) ? "监听中" : "未监听", established = 0, foreign = false, idle = !serverUp }
             },
             channels = Array.Empty<object>(),
             preflight = BuildPreflight(clientOk),

@@ -12,8 +12,10 @@
     const data = event.data;
     if (!data || data.type !== "state" || !data.standalone) return;
     server.textContent = data.standalone.server || "未找到登录器同目录的 Server 文件夹";
-    endpoint.textContent = "频道 " + data.standalone.channelPort + " · 游戏 " + data.standalone.gamePort;
-    if (document.activeElement !== address) address.value = data.standalone.host || "127.0.0.1";
+    const s = data.standalone;
+    endpoint.textContent = `频道 ${s.host}:${s.channelPort} · 游戏 ${s.gameHost}:${s.gamePort}`;
+    address.readOnly = s.autoAddress;
+    if (address.readOnly || document.activeElement !== address) address.value = s.host;
     if (document.activeElement !== account) account.value = data.standalone.account || "local";
   });
 

@@ -96,6 +96,11 @@ public static partial class Program
             builder.Logging.AddJsonConsole(o=> {o.IncludeScopes=true;o.UseUtcTimestamp=true;o.TimestampFormat="yyyy-MM-ddTHH:mm:ss.fffZ";});
             builder.Logging.AddFilter<Microsoft.Extensions.Logging.Console.ConsoleLoggerProvider>("Serve100.Host.TcpServer",LogLevel.Warning);
             var options=builder.Configuration.GetSection("Server").Get<ServerOptions>() ?? new();
+            if(options.StandaloneNativeEntry)
+            {
+                options.ConfigureStandaloneAddress();
+                Console.WriteLine($"Standalone endpoints: channel={options.Address}:{options.ChannelPort} game={options.AdvertisedAddress}:{options.GamePort}");
+            }
             bool directEnabled=string.Equals(Environment.GetEnvironmentVariable("S9A1_CLOUD_DIRECT_ENABLED"),"true",StringComparison.OrdinalIgnoreCase);
             if(directEnabled!=options.CloudDirectEnabled)throw new InvalidOperationException("Direct TLS requires both Server:CloudDirectEnabled and S9A1_CLOUD_DIRECT_ENABLED=true.");
             if(directEnabled&&Environment.GetEnvironmentVariable("S9A1_CLOUD_DIRECT_ADDRESS") is {Length:>0} directAddress)

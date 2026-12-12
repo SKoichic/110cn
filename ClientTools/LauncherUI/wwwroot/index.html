@@ -209,7 +209,7 @@
               <label for="connect-account">账号</label><input id="connect-account" placeholder="local">
             </div>
             <div class="panel-actions"><button class="panel-button red" id="save-connect">保存连接</button></div>
-            <p class="panel-hint">客户端保持同一套。切换服务端时只改连接地址和账号。频道端口和游戏端口跟随当前服务端配置，并与可部署端一致。</p>
+            <p class="panel-hint">单机模式自动获取本机 IPv4，无需填写。切换网络后请重启本地服务。</p>
             <div class="form-grid" data-dev-only hidden>
               <label for="f-ClientDirectory">客户端</label><input id="f-ClientDirectory" data-field="ClientDirectory"><button class="panel-button" data-browse="ClientDirectory" data-kind="folder">选择</button>
               <label for="f-ExternalLauncherPath">启动组件</label><input id="f-ExternalLauncherPath" data-field="ExternalLauncherPath"><button class="panel-button" data-browse="ExternalLauncherPath" data-kind="exe">选择</button>
@@ -278,7 +278,7 @@
               <div class="setting-stack">
                 <strong>本机目录</strong>
                 <p class="path-value" id="about-config"></p>
-                <p class="panel-hint">控制面板按 100 级登录器提供单机端操作。开始游戏会拉起同目录 Server 中的单机服务端，并按 TCLS 共享内存启动客户端。切换服务端时只改连接地址和账号。DLL 插件与宽屏补图尚未接入。</p>
+                <p class="panel-hint">开始游戏会拉起同目录 Server 中的单机服务端，自动获取本机 IPv4 并启动客户端。DLL 插件与宽屏补图尚未接入。</p>
               </div>
             </div>
             <div class="setting-card" data-dev-only hidden><div class="setting-stack"><strong>设置文件</strong><p class="path-value" id="about-config-dev"></p></div></div>

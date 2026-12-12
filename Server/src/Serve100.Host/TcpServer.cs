@@ -258,10 +258,16 @@ public sealed class TcpServer : IAsyncDisposable
                     // Idle listeners own no quota. Each accept loop can hold at most one
                     // accepted socket while waiting, so overload does not spawn unbounded tasks.
                     socket=await listener.AcceptAsync(_stop.Token);socket.NoDelay=true;
-                    // A LAN address is needed for channel selection, not for remote play.
+                    // 单机只服务本机：拒绝来自其它机器的连接。回环地址必须放行——客户端
+                    // 切频道/重连时可能改用 127.0.0.1，之前只认配置的 LAN 地址会把这种
+                    // 连接直接丢掉，表现为“自动频道连接失败”且服务端毫无记录。
                     if(_options.StandaloneNativeEntry && (socket.RemoteEndPoint is not IPEndPoint peer
-                        || peer.Address.ToString()!=_options.Address))
+                        || !(IPAddress.IsLoopback(peer.Address) || peer.Address.ToString()==_options.Address)))
+                    {
+                        _log.LogWarning("StandaloneConnectionRejected Remote={Remote} ExpectedAddress={Address}",
+                            socket.RemoteEndPoint?.ToString()??"unknown",_options.Address);
                         continue;
+                    }
                     Interlocked.Increment(ref _waitingForSlot);
                     try {await _slots.WaitAsync(_stop.Token);ownsSlot=true;}
                     finally {Interlocked.Decrement(ref _waitingForSlot);}

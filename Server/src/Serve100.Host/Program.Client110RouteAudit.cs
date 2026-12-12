@@ -42,9 +42,10 @@ public static partial class Program
         await lease.DisposeAsync();
         await using var pvfStream = File.OpenRead(config.PvfPath);
         string pvfSha256 = Convert.ToHexString(await SHA256.HashDataAsync(pvfStream));
+        // 本分支的 RegisterServices 第 12 个参数是 storageId（Guid），不再接收 MySqlRuntimeConfiguration。
         RegisterServices(builder, options, gameplay, new(), config, config.Root,
             config.PvfPath, config.PvfProbe, pvfSha256, config.OwnedRuntimePath("Diagnostics:Frames"),
-            config.OwnedRuntimePath("Lifecycle:StopFile"), new(factory, Guid.NewGuid()), lease,
+            config.OwnedRuntimePath("Lifecycle:StopFile"), Guid.NewGuid(), lease,
             null, null, null, null!);
         // Guild extension initialization normally reads or imports storage. Its route shape only
         // requires the store instance, so use the existing in-memory store for this offline command.

@@ -504,6 +504,9 @@ public sealed partial class SqliteStateStore : ILocalAssetsStore, ILocalAradStor
                 {SpecialGrants=LocalSpecialReceiptRules.Materialize(p.Value.SpecialGrants,nextCharacter.Gameplay,character.Gameplay)})))};
             var proposed=LocalAssetsRules.ProposedGameplayAccount(expected,before,character,materialized);
             if(arad is not null)proposed=proposed with {Adventure=arad.Adventure};
+            // 计划可能顺带改变冒险团状态（例如副本结算的冒险团经验/等级）。MySQL 一次写整行，
+            // 单机是分表存储，这里必须把变化一起写进同一事务，否则写后自检会拒绝整次提交。
+            if(!proposed.Adventure.Same(expected.Adventure))await SaveAdventureAsync(db,transaction,proposed.Adventure,token);
             LocalCharacter? mailRecipient=null;
             if(playerMail is not null)
             {
@@ -594,7 +597,8 @@ public sealed partial class SqliteStateStore : ILocalAssetsStore, ILocalAradStor
             LocalAssetsRules.Validate(savedAssets,saved);
             var facts=saved with {EmptyRosterProbe=proposed.EmptyRosterProbe,LastSceneTransition=proposed.LastSceneTransition};
             if(!LocalAssetsRules.SameAccountFacts(facts,proposed)||!LocalItemRules.SameAssets(savedAssets,materialized))
-                throw new InvalidDataException("Stored gameplay facts differ from the authorized complete mutation");
+                throw new InvalidDataException("Stored gameplay facts differ from the authorized complete mutation: "+
+                    DescribeStoredMismatch(facts,proposed,savedAssets,materialized));
             token.ThrowIfCancellationRequested();return new AssetsWrite(db,transaction,proposed,materialized,progressProof);
         }
         catch(Exception ex)
@@ -603,8 +607,37 @@ public sealed partial class SqliteStateStore : ILocalAssetsStore, ILocalAradStor
             if(ex is SqliteException)throw new LocalEntryPersistenceException("AssetsPrepare",ex);throw;
         }
     }
-    private static bool SameCargo(LocalAssetsSnapshot before,LocalAssetsSnapshot next)
+    /// <summary>
+    /// 写后自检失败时给出可定位的字段差异。日志里只知道“facts differ”无法判断是
+    /// 哪一列没落库，这个摘要把实际值与计划值直接写进异常信息。
+    /// </summary>
+    private static string DescribeStoredMismatch(LocalAccountSnapshot actual,LocalAccountSnapshot planned,
+        LocalAssetsSnapshot actualAssets,LocalAssetsSnapshot plannedAssets)
     {
+        var parts=new List<string>(8);
+        if(!LocalItemRules.SameAssets(actualAssets,plannedAssets))
+            parts.Add($"assets(revision={actualAssets.Revision}/{plannedAssets.Revision},gold={actualAssets.Gold}/{plannedAssets.Gold},coin={actualAssets.Coin}/{plannedAssets.Coin})");
+        var a=actual.Selected;var p=planned.Selected;
+        if(a is null||p is null)parts.Add("selected");
+        else
+        {
+            if(a.Revision!=p.Revision)parts.Add($"revision {a.Revision}!={p.Revision}");
+            if(a.Level!=p.Level)parts.Add($"level {a.Level}!={p.Level}");
+            if(a.State!=p.State)parts.Add($"state {a.State}!={p.State}");
+            if(a.WireTail!=p.WireTail)parts.Add($"wireTail {a.WireTail}!={p.WireTail}");
+            if(a.Town!=p.Town||a.Area!=p.Area||a.X!=p.X||a.Y!=p.Y||a.Direction!=p.Direction)
+                parts.Add($"pos {a.Town}/{a.Area}/{a.X}/{a.Y}/{a.Direction}!={p.Town}/{p.Area}/{p.X}/{p.Y}/{p.Direction}");
+            if(a.RoomReturnPoint!=p.RoomReturnPoint)parts.Add("roomReturnPoint");
+            if(!LocalItemRules.SameProfile(a.Gameplay,p.Gameplay))parts.Add("gameplay");
+            if(!a.Stats.Values.OrderBy(x=>x.Key).SequenceEqual(p.Stats.Values.OrderBy(x=>x.Key)))parts.Add("stats");
+        }
+        if(!actual.Adventure.Same(planned.Adventure))parts.Add("adventure");
+        if(actual.Cera!=planned.Cera)parts.Add($"cera {actual.Cera}!={planned.Cera}");
+        if(!actual.Premium.Equals(planned.Premium))parts.Add("premium");
+        if(parts.Count==0)parts.Add("accountFacts");
+        return string.Join("; ",parts);
+    }
+    private static bool SameCargo(LocalAssetsSnapshot before,LocalAssetsSnapshot next)    {
         var a=LocalItemRules.All(before).Where(x=>LocalItemRules.SharedLocation(x.Location)||LocalSharedMaterialRules.IsShared(x)).ToArray();
         var b=LocalItemRules.All(next).Where(x=>LocalItemRules.SharedLocation(x.Location)||LocalSharedMaterialRules.IsShared(x)).ToArray();
         return a.Length==b.Length&&a.All(x=>b.Any(y=>LocalItemRules.Same(x,y)));

@@ -190,6 +190,11 @@ internal static partial class SqliteSchemaMigrations
                 CREATE TABLE local_rental_balance (
                     account TEXT PRIMARY KEY REFERENCES local_entry_accounts(account) CHECK(account='local'),
                     points INTEGER NOT NULL CHECK(typeof(points)='integer' AND points BETWEEN 0 AND 400));
+                """),
+             Sql(39, "保存 110CN 客户端选项与快捷聊天", """
+                ALTER TABLE local_entry_accounts ADD COLUMN client110_game_options BLOB NOT NULL DEFAULT X'' CHECK(length(client110_game_options) IN (0,506));
+                ALTER TABLE local_entry_accounts ADD COLUMN quick_chat_first BLOB NOT NULL DEFAULT X'';
+                ALTER TABLE local_entry_accounts ADD COLUMN quick_chat_second BLOB NOT NULL DEFAULT X'';
                 """)])
     ];
 

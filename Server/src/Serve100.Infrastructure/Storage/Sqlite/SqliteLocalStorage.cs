@@ -297,9 +297,7 @@ public sealed class SqliteLocalStorage(string path,ILocalAssetCarryPolicy? carry
     public ValueTask<IPreparedLocalAssetsWrite> PrepareMidsummer2021Async(LocalAccountSnapshot expected,
         LocalAssetsSnapshot before, LocalMidsummer2021Plan plan, CancellationToken token)
         => throw Unavailable("仲夏活动");
-    public ValueTask<IPreparedLocalEntryWrite> PrepareRosterLayoutAsync(LocalAccountSnapshot expected,
-        LocalRosterLayoutCommand request, CancellationToken token)
-        => throw Unavailable("角色列表排布");
+
     public ValueTask<ImmutableArray<LocalSirocoQuestPhase>> ReadRecentSirocoPhasesAsync(LocalAccountSnapshot account, CancellationToken token)
         => ValueTask.FromResult(ImmutableArray<LocalSirocoQuestPhase>.Empty);
 

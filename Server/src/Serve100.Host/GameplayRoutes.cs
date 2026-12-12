@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
 using Serve100.Game;
 using Serve100.Infrastructure.Resources;
 using Serve100.Protocol;
@@ -363,7 +363,7 @@ public static class GameplayRoutes
             ? services.GetService<IClient110AdventureCollectionStore>()
             : null;
         if (advCollectionStore is not null)
-            builder.AddRangeUnique(Client110AdventureCollectionModule.Routes(), "Client110AdventureCollection");
+            builder.AddRangeUnique(Client110AdventureCollectionModule.Routes(quests110), "Client110AdventureCollection");
         var monsterCollectionStore110 = monsterCollectionCatalog110 is not null
             ? services.GetService<IClient110MonsterCollectionStore>()
             : null;

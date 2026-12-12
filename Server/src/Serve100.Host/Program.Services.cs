@@ -145,6 +145,10 @@ public static partial class Program
             builder.Services.AddSingleton<IClient110DungeonAndLifeStore>(sp => sqliteMode?sp.GetRequiredService<SqliteStandaloneStores>():sp.GetRequiredService<MySqlStateStore>());
             builder.Services.AddSingleton<IClient110AdvancedDungeonStore>(sp => sqliteMode?sp.GetRequiredService<SqliteStandaloneStores>():sp.GetRequiredService<MySqlStateStore>());
             builder.Services.AddSingleton<IClient110AccountFriendStore>(sp => sqliteMode?sp.GetRequiredService<SqliteStandaloneStores>():sp.GetRequiredService<MySqlStateStore>());
+            // 主线任务与回归系统此前只靠 assets 对象判定接线；MySQL 的单一实现掩盖了它们没有 DI 注册。
+            // 单机 SQLite 把它们放在 SqliteStandaloneStores 上，必须显式注册，否则执行器不接线、命令落到未处理异常。
+            builder.Services.AddSingleton<IClient110MainMissionStore>(sp => sqliteMode?sp.GetRequiredService<SqliteStandaloneStores>():sp.GetRequiredService<MySqlStateStore>());
+            builder.Services.AddSingleton<IClient110ReturnStore>(sp => sqliteMode?sp.GetRequiredService<SqliteStandaloneStores>():sp.GetRequiredService<MySqlStateStore>());
             builder.Services.AddSingleton(sp => Client110CardLotterySupport.Load(
                 sp.GetRequiredService<PvfResourceProvider>(), sp.GetRequiredService<LocalPvfItemTemplates>()));
             builder.Services.AddSingleton(sp => Client110AttendanceEventsSupport.Load(

@@ -105,16 +105,31 @@ SQLite 成品在 `dist/WinServer110-SQLite-20261212`。`start.bat` 与 `stop.bat
 
 `SqliteRuntimeConfiguration` 缺省路径改为 `saves/DNFLocalServer.sqlite3`。目标库不存在且旧的 `saves/standalone.sqlite` 存在时整库搬迁一次（连带 `-wal`/`-shm`），目标库已存在则绝不覆盖。存档仍是同一个文件，只是改了名字。
 
+### 第二轮：进城后立刻断线（C120）
+
+上一轮修好后黑屏消失，但角色加载完成瞬间仍断线，切换频道也一样。日志给出同一个 opcode：`C120`（城镇同步）在 `DispatchFailed … Gameplay command is PENDING` 后紧跟 `ConnectionFailure`，三次连接都是同一条。
+
+链条里能看到 `Client110AttendanceEventsExecutor`，说明 C680 的接线已经生效；缺的是另外两个执行器。`C120` 的处理器在同一次请求里还要跑回归系统投影，它提交 `Client110ReturnCommand(Project)`：
+
+- `Client110ReturnExecutor` 和 `Client110MainMissionExecutor` 的接线条件是 `Store<IClient110ReturnStore>()`/`Store<IClient110MainMissionStore>()` 非空；
+- 这两个契约此前**根本没有 DI 注册**。MySQL 下 `assets` 就是唯一实现全部契约的 `MySqlStateStore`，退回判定成立，问题被掩盖；单机 SQLite 下 `SqliteStandaloneStores` 虽然实现了它们，但没注册就取不到，`assets` 也不是它，于是两个执行器都没接线。
+- `C120` 的回归投影提交命令后落到 `FoundationExecutor`，`Gameplay command is PENDING`，Host 关闭连接。切换频道走同一段进城同步，所以表现一样。
+
+修复：在 `Program.Services` 的 110CN 契约注册块补上 `IClient110MainMissionStore` 和 `IClient110ReturnStore`（SQLite 指向 `SqliteStandaloneStores`，MySQL 指向 `MySqlStateStore`）。两条 store 的读取在单机侧返回「无资格/无记录」，`Project` 操作不写库，所以投影按未开启处理，不会误发奖励。
+
+这轮也说明「按契约类型解析」还不够：**契约必须先在 DI 注册**，否则退回分支在 SQLite 下同样取不到。后续新增 110CN 扩展契约时，注册与执行器接线要一起加。
+
 ### 验证
 
 - Server Release 与登录器 Release 构建 0 警告 0 错误。
 - `Tool/Commands/TEST.bat --group storage,entry`：48/48 通过，2867 断言。
 - 部署到用户运行目录后，首次启动把 `saves/standalone.sqlite` 迁成 `saves/DNFLocalServer.sqlite3`（233472 字节原样保留），`FoundationReady`，频道 `192.168.0.167:28001` 与游戏 `192.168.0.167:28019` 监听，随后 `--request-stop` 正常退出；替换的是 `Serve100.Host.dll` 与 `Serve100.Infrastructure.dll`。
+- 第二轮修复后重新编译并部署 `Serve100.Host.dll`/`Serve100.Infrastructure.dll`，与构建产物哈希一致；服务端回到 `FoundationReady`，`192.168.0.167:28001` 可连，登录器可直接开始游戏。
 - 登录器产物 63.6 MB，`DNF.ico` 已是 exe 图标（`ExtractAssociatedIcon` 取到 32×32 的 DNF 图标）。
 
 ### 待验收
 
-- 游戏内：登录器开始游戏、选角、进入城镇。`Server/runtime/logs/server/<RunId>/events.jsonl` 应出现 `Client110HoneyTimeSynced` 一类结果，不再出现 `Gameplay command is PENDING`。
+- 游戏内：登录器开始游戏、选角、进入城镇。`Server/runtime/logs/server/<RunId>/events.jsonl` 应出现 `Client110HoneyTimeSynced` 一类结果，不再出现 `Gameplay command is PENDING`；城镇同步 C120 与切换频道也应完成而不断线。
 - 打开登录器确认窗口图标，并确认 exe 旁生成 `.DNF110CNLauncher`。
 - 公会、拍卖、团本账本和部分 110CN 扩展进度仍是空读或写入拒绝；这些功能本轮没有实现。
 - 还有三个契约在单机 SQLite 下没有任何存储实现：`ILocalMedalGemStore`、`ILocalAdventurePurchaseStore`、`ILocalClient110AccountFlagStore`。它们的执行器在两种存储下都靠 `assets` 对象判定接线，SQLite 下仍判定不成立，相关请求会落到未处理命令并断开游戏连接。这是本轮之外的缺口，需要先决定这三项在单机是否保留再补存储。

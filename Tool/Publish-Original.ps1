@@ -46,7 +46,7 @@ try {
             'initialize-database' {'--initialize-release-database'}
             default {''}
         }
-        $taskBat="@echo off`r`nsetlocal`r`n`"%~dp0Serve100.Host.exe`" --root `"%~dp0.`" $taskFlag %*`r`nexit /b %errorlevel%`r`n"
+        $taskBat="@echo off`r`nsetlocal`r`n`"%~dp0Serve110.Host.exe`" --root `"%~dp0.`" $taskFlag %*`r`nexit /b %errorlevel%`r`n"
         [IO.File]::WriteAllText((Join-Path $taskOutput ($taskName+'.bat')),$taskBat,[Text.UTF8Encoding]::new($false))
         $taskSh='#!/usr/bin/env bash'+"`n"+'set -euo pipefail'+"`n"+'task_root="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"'+"`n"+'exec "$task_root/Serve100.Host" --root "$task_root" '+$taskFlag+' "$@"'+"`n"
         [IO.File]::WriteAllText((Join-Path $taskOutput ($taskName+'.sh')),$taskSh,[Text.UTF8Encoding]::new($false))

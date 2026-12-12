@@ -3,7 +3,7 @@ param([switch]$NoBrowser)
 $ErrorActionPreference = 'Stop'
 $settings = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'settings.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 $serverRoot = [IO.Path]::GetFullPath([string]$settings.ServerRoot)
-$hostDll = Join-Path $serverRoot 'artifacts\bin\Serve100.Host\release\Serve100.Host.dll'
+$hostDll = Join-Path $serverRoot 'artifacts\bin\Serve100.Host\release\Serve110.Host.dll'
 $baseUrl = 'http://127.0.0.1:' + [int]$settings.Port
 function Read-GmStatus {
     try { Invoke-RestMethod -Uri ($baseUrl + '/api/s9a1/status') -TimeoutSec 2 } catch { $null }

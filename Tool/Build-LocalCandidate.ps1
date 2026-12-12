@@ -352,7 +352,7 @@ function Get-LocalServerBuildDigest([string]$Repository, $SourceState=$null) {
 }
 function Get-LocalServerArtifacts([string]$Repository) {
     $directory=Get-LocalCandidateChildPath $Repository 'Server/artifacts/bin/Serve100.Host/release'
-    if(![IO.File]::Exists((Join-Path $directory 'Serve100.Host.dll'))){return @()}
+    if(![IO.File]::Exists((Join-Path $directory 'Serve110.Host.dll'))){return @()}
     return @(Get-ChildItem -LiteralPath $directory -File -Recurse | Sort-Object FullName | ForEach-Object {
         Assert-LocalCandidateNoReparse $directory $_.FullName
         [pscustomobject]@{Path=$_.FullName.Substring($directory.Length+1).Replace('\','/');SHA256=(Get-LocalCandidateFileHash $_.FullName)}
@@ -616,12 +616,12 @@ function Assert-LocalCandidateStoppedDataBackup([string]$Root, [string]$Backup, 
 
 function Assert-LocalCandidateServerStopped([string]$Repository) {
     $next = Get-LocalCandidateChildPath $Repository 'Server'
-    $hostDll = Get-LocalCandidateChildPath $next 'artifacts/bin/Serve100.Host/release/Serve100.Host.dll'
+    $hostDll = Get-LocalCandidateChildPath $next 'artifacts/bin/Serve100.Host/release/Serve110.Host.dll'
     $hostExe = [IO.Path]::ChangeExtension($hostDll, '.exe')
     # Catch a live Host even when readiness is absent or stale. Match the complete
     # executable/DLL argument path, never a same-named server in another checkout.
     $hostArgument = '(?i)(?:^|[\s"])' + [Regex]::Escape($hostDll) + '(?=$|[\s"])'
-    foreach ($row in @(Get-CimInstance Win32_Process -Filter "Name='dotnet.exe' OR Name='Serve100.Host.exe'" -ErrorAction Stop)) {
+    foreach ($row in @(Get-CimInstance Win32_Process -Filter "Name='dotnet.exe' OR Name='Serve110.Host.exe'" -ErrorAction Stop)) {
         $nativeMatch = $row.ExecutablePath -and [string]::Equals([IO.Path]::GetFullPath([string]$row.ExecutablePath), $hostExe, [StringComparison]::OrdinalIgnoreCase)
         if ($nativeMatch -or ($row.CommandLine -and [Regex]::IsMatch([string]$row.CommandLine, $hostArgument))) {
             throw ('Stop this repository server before building/deploying: PID=' + $row.ProcessId + '; executable=' + $row.ExecutablePath + '; started=' + $row.CreationDate)
@@ -689,7 +689,7 @@ try {
     Assert-LocalCandidateServerStopped $initial.Root
 
     $candidateArtifacts = Get-LocalCandidateChildPath $candidate 'Server/artifacts'
-    $candidateHost = Get-LocalCandidateChildPath $candidateArtifacts 'bin/Serve100.Host/release/Serve100.Host.dll'
+    $candidateHost = Get-LocalCandidateChildPath $candidateArtifacts 'bin/Serve100.Host/release/Serve110.Host.dll'
     if (![IO.File]::Exists($candidateHost)) { throw 'Candidate compilation did not produce the Release Host DLL.' }
     $hostHash = Get-LocalCandidateFileHash $candidateHost
     $next = Get-LocalCandidateChildPath $initial.Root 'Server'
@@ -716,7 +716,7 @@ try {
         }
         [IO.Directory]::Move($candidateArtifacts, $installedArtifacts)
         $newArtifactsMoved = $true
-        $installedHost = Get-LocalCandidateChildPath $installedArtifacts 'bin/Serve100.Host/release/Serve100.Host.dll'
+        $installedHost = Get-LocalCandidateChildPath $installedArtifacts 'bin/Serve100.Host/release/Serve110.Host.dll'
         if ((Get-LocalCandidateFileHash $installedHost) -ne $hostHash) { throw 'Installed Host hash does not match the validated candidate.' }
         Assert-LocalCandidateBuildReady $snapshot $deployment
         if ($ExpectedSourceDigest) { Assert-LocalCandidateSourceFrozen $initial }

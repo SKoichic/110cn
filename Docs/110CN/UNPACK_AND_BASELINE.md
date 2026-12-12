@@ -36,7 +36,7 @@
 
 | 资产类别 | 文件/仓库路径 | 大小（字节） | 修改时间（+08:00） | SHA-256 / Commit | 实测状态 |
 | --- | --- | ---: | --- | --- | --- |
-| 运行实例主程序集 | [Serve100.Host.dll](file:///C:/Games/110CN/analysis-20261123/startup-recovery/server-runtime-110/app/Serve100.Host.dll) | 3,480,064 | 2026-11-24 04:12:22 | `BD34644CAF5D54C28D9BC726E24D8E3C48818A8025070747BE444876CE4059D0` | 与 `next-ready.json` `HostSha256` 一致 |
+| 运行实例主程序集 | [Serve110.Host.dll](file:///C:/Games/110CN/analysis-20261123/startup-recovery/server-runtime-110/app/Serve110.Host.dll) | 3,480,064 | 2026-11-24 04:12:22 | `BD34644CAF5D54C28D9BC726E24D8E3C48818A8025070747BE444876CE4059D0` | 与 `next-ready.json` `HostSha256` 一致 |
 | 运行实例业务程序集 | [Serve100.Game.dll](file:///C:/Games/110CN/analysis-20261123/startup-recovery/server-runtime-110/app/Serve100.Game.dll) | 9,739,264 | 2026-11-24 03:58:22 | `77F865A2794EF8786D29555BC436857BCCEBF8EDD52DE8230F042B1CEEB4D3C0` | 配套运行程序集 |
 | 运行实例基础设施程序集 | [Serve100.Infrastructure.dll](file:///C:/Games/110CN/analysis-20261123/startup-recovery/server-runtime-110/app/Serve100.Infrastructure.dll) | 5,003,264 | 2026-11-24 03:58:30 | `CF9DF0C1F88CAAEB8322296A542BC67993008F19DFA2C41E8640FCE295AC58A8` | 配套运行程序集 |
 | 运行实例协议程序集 | [Serve100.Protocol.dll](file:///C:/Games/110CN/analysis-20261123/startup-recovery/server-runtime-110/app/Serve100.Protocol.dll) | 1,287,168 | 2026-11-24 04:04:39 | `40B0ABFCEF96E1CBAF4031866D812306EA0A64E8AA59FB5588440ED788037405` | 配套运行程序集 |

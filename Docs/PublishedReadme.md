@@ -1,6 +1,6 @@
 # Windows x64 Release 使用说明
 
-完整解压后保留 Serve100.Host.exe、DLL、原生依赖、ClientTools、Plugins、config 和 Licenses。服务端、客户端启动工具和测试插件加载器均为自包含程序，不需要另装 .NET Runtime 或 SDK。游戏客户端需自行准备，与包内 PVF 保持匹配。
+完整解压后保留 Serve110.Host.exe、DLL、原生依赖、ClientTools、Plugins、config 和 Licenses。服务端、客户端启动工具和测试插件加载器均为自包含程序，不需要另装 .NET Runtime 或 SDK。游戏客户端需自行准备，与包内 PVF 保持匹配。
 
 服务端使用本机 MySQL 8.4。首次安装运行 `init-config.bat`，在 `config/local.json` 的 `Storage.MySql` 中填写 schema 和实例 UUID，通过配置指定的环境变量分别提供运行和维护连接。空 schema 由管理员单独创建。
 

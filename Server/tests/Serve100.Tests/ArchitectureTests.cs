@@ -37,7 +37,7 @@ internal static class ArchitectureTests
         foreach (string project in Dependencies.Keys)
         {
             ValidateProject(project, XDocument.Load(ProjectPath(project)));
-            using var stream = File.OpenRead(Path.Combine(AppContext.BaseDirectory, project + ".dll"));
+            using var stream = File.OpenRead(Path.Combine(AppContext.BaseDirectory, ProjectArtifacts.AssemblyFile(project)));
             ValidateCompiled(project, stream);
         }
         return Task.CompletedTask;

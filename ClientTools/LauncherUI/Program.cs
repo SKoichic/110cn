@@ -140,7 +140,7 @@ internal sealed partial class LauncherForm : Form
         while (candidate is not null)
         {
             if (File.Exists(Path.Combine(candidate.FullName, "Tool", "Release", "Start-Game.ps1"))) return candidate.FullName;
-            if (File.Exists(Path.Combine(candidate.FullName, "Start-Game.ps1")) && File.Exists(Path.Combine(candidate.FullName, "Serve100.Host.exe"))) return candidate.FullName;
+            if (File.Exists(Path.Combine(candidate.FullName, "Start-Game.ps1")) && File.Exists(Path.Combine(candidate.FullName, "Serve110.Host.exe"))) return candidate.FullName;
             candidate = candidate.Parent;
         }
         return AppContext.BaseDirectory;
@@ -309,9 +309,9 @@ internal sealed partial class LauncherForm : Form
 
     private (string FileName, string WorkingDirectory, string? Dll)? ResolveHostCommand()
     {
-        foreach (var exe in new[] { Path.Combine(root, "Serve100.Host.exe"), Path.Combine(root, "Host", "Serve100.Host.exe"), Path.Combine(root, "Server", "Serve100.Host.exe") })
+        foreach (var exe in new[] { Path.Combine(root, "Serve110.Host.exe"), Path.Combine(root, "Host", "Serve110.Host.exe"), Path.Combine(root, "Server", "Serve110.Host.exe") })
             if (File.Exists(exe)) return (exe, Path.GetDirectoryName(exe)!, null);
-        foreach (var dll in new[] { Path.Combine(root, "Serve100.Host.dll"), Path.Combine(root, "Host", "Serve100.Host.dll"), Path.Combine(root, "Server", "Serve100.Host.dll"), Path.Combine(root, "Server", "artifacts", "bin", "Serve100.Host", "release", "Serve100.Host.dll"), Path.Combine(root, "Server", "artifacts", "bin", "Serve100.Host", "debug", "Serve100.Host.dll") })
+        foreach (var dll in new[] { Path.Combine(root, "Serve110.Host.dll"), Path.Combine(root, "Host", "Serve110.Host.dll"), Path.Combine(root, "Server", "Serve110.Host.dll"), Path.Combine(root, "Server", "artifacts", "bin", "Serve100.Host", "release", "Serve110.Host.dll"), Path.Combine(root, "Server", "artifacts", "bin", "Serve100.Host", "debug", "Serve110.Host.dll") })
             if (File.Exists(dll)) return ("dotnet", Path.GetDirectoryName(dll)!, dll);
         return null;
     }

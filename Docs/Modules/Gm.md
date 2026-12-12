@@ -81,7 +81,7 @@ GM召唤物不计入原地图通关条件，其死亡只记录本次run的临时
 
 ## S9A1 网页 GM 适配
 
-`Serve100.Host.dll --gm-web --root <Server目录> --assets <旧GM的wwwroot目录> --port 17871` 启动独立的本机管理进程，不启动第二个游戏服务。默认地址为 `http://127.0.0.1:17871`。使用 `Tool/Install-GmWeb.ps1 -GmDirectory <GM目录> -ServerRoot <Server目录> -Dotnet <dotnet.exe>` 安装启动入口；旧入口备份在 GM/S9A1，旧 EXE 保留。
+`Serve110.Host.dll --gm-web --root <Server目录> --assets <旧GM的wwwroot目录> --port 17871` 启动独立的本机管理进程，不启动第二个游戏服务。默认地址为 `http://127.0.0.1:17871`。使用 `Tool/Install-GmWeb.ps1 -GmDirectory <GM目录> -ServerRoot <Server目录> -Dotnet <dotnet.exe>` 安装启动入口；旧入口备份在 GM/S9A1，旧 EXE 保留。
 
 支持名称和编号搜索、等级和品质筛选，以及普通物品和单件普通装备在线邮件发放。目录读取服务端生效的 PVF，角色名单从同一配置的 MySQL 逻辑库只读获取。发放要求目标角色已初始化，适配器同时核对逻辑库 ID 和就绪资源身份。库身份变化或尚未激活会明确显示原因。
 
@@ -94,7 +94,7 @@ GM召唤物不计入原地图通关条件，其死亡只记录本次run的临时
 已取得[离线签发的 v2 证明](../../Tool/LegacySqliteImport/README.md#离线签发旧-gm-意图对账证明)后，可在开放写入前逐条交接。使用明确的 Server 根目录、原始冻结文件和对应证明的绝对路径。
 
 ```powershell
-.\Serve100.Host.exe --stage-reviewed-legacy-gm --root $serverRoot --frozen $frozenJson --proof $v2Proof --key-env S9A1_GM_RECONCILIATION_KEY
+.\Serve110.Host.exe --stage-reviewed-legacy-gm --root $serverRoot --frozen $frozenJson --proof $v2Proof --key-env S9A1_GM_RECONCILIATION_KEY
 ```
 
 交接从生效配置读取 PVF、模板和 GM 权限，在同一 MySQL 维护锁下复核闭门 `Validated` 世代 0 的账本和回执。确认 `Absent` 才将原操作 ID 和完整意图写入目标逻辑库的 outbox。`Queued` 与 `queuePublication=Confirmed` 表示该条意图已排队。已有同输入的待投递文件可原样复核，冲突或终态文件保留。精确持久回执返回 `Ready`。实际邮件按当前投递流程检查资源和权限、提交并回读。
@@ -112,7 +112,7 @@ GM 命令行发未央辟邪玉或玉荣时，在既有邮件参数后加 `--jade
 
 离线邮件和点券先保存投递意图。启用云服全账号运营且宿主持有写权限时，服务端可按离线到账流程执行。在线账号由当前会话投递邮件，在线钱包仍需城镇就绪。钱包意图位于 `runtime/gm-wallet-outbox/<DatabaseId>/`，最多 1000 条待处理，每条最多 16 KiB；刷盘后原子发布，冲突编号拒绝，提交后的回读结果单独保存。重启或提交后未写完成标记时，以同编号读取永久收据，不再次充值。**已排队表示请求已保存，尚未表示邮件或点券到账。** 点券到账后可重进角色查看。
 
-内存较紧的云服使用预生成物品索引。在有匹配资源的构建机运行 `Serve100.Host.exe --root <包含匹配PVF配置的Server目录> --export-gm-catalog <输出目录>/GmCatalog.json`，将结果安装为云服 `game/GmCatalog.json`。配套云服脚本通过 `--catalog` 加载它，避免在管理进程中再解码整个封装 PVF。索引绑定 PVF、ClientProfile 和 sk.dat 的 SHA256；输入变化时拒绝旧索引并提示重新生成。缓存最多 64 MiB、一百万条元数据，不用于授予资格验证。导出会在解析前后核对输入，并拒绝覆盖 PVF、profile 或 sk.dat。
+内存较紧的云服使用预生成物品索引。在有匹配资源的构建机运行 `Serve110.Host.exe --root <包含匹配PVF配置的Server目录> --export-gm-catalog <输出目录>/GmCatalog.json`，将结果安装为云服 `game/GmCatalog.json`。配套云服脚本通过 `--catalog` 加载它，避免在管理进程中再解码整个封装 PVF。索引绑定 PVF、ClientProfile 和 sk.dat 的 SHA256；输入变化时拒绝旧索引并提示重新生成。缓存最多 64 MiB、一百万条元数据，不用于授予资格验证。导出会在解析前后核对输入，并拒绝覆盖 PVF、profile 或 sk.dat。
 
 云端使用 [start-gm-web.sh](../../CloudLauncher/Deployment/start-gm-web.sh) 与 [dnf100-gm.service](../../CloudLauncher/Deployment/dnf100-gm.service) 模板；示例 unit 复用云服的 chroot 及 `dnf100` 用户，路径随实际安装调整。管理页只绑定 `127.0.0.1:17871`。本机使用 [Install-CloudGm.ps1](../../Tool/Install-CloudGm.ps1) 安装 SSH 隧道启动入口：
 
@@ -129,7 +129,7 @@ GM 命令行发未央辟邪玉或玉荣时，在既有邮件参数后加 `--jade
 从运行 Host 的同一 Windows 用户执行，`--root` 与正在运行服务端的根目录一致：
 
 ```powershell
-.\Serve100.Host.exe --root <Server根目录> --gm-cera 10000000 --account local --character 1 --operation-id <固定非空GUID> --reason "用户授权追加1000万CERA"
+.\Serve110.Host.exe --root <Server根目录> --gm-cera 10000000 --account local --character 1 --operation-id <固定非空GUID> --reason "用户授权追加1000万CERA"
 ```
 
 首次执行前选定 operation ID；超时、连接中断、未知提交或服务端重启后沿用同一 ID 和完整输入，不生成新 ID 重试。`Granted` 或 `Replay` 且 `ReadBack=true` 才表示入口完成实际回读；返回 `Grant.Before/After` 是原发放收据余额，`CurrentCera` 是回读时实际余额，后续购买可能改变后者。余额不能超过原生有符号32位上限，零数、负数、未授权、其他账号/角色、不就绪场景及同 ID 不同输入明确拒绝。
@@ -147,7 +147,7 @@ GM 命令行发未央辟邪玉或玉荣时，在既有邮件参数后加 `--jade
 ```powershell
 # 示例：第一次发放前生成一次并保存，后续核查必须复用原值。
 $id = '31570003-' + ([guid]::NewGuid().ToString().Substring(9))
-.\Serve100.Host.exe --root <Server根目录> --gm-wallet $id --cera 10000000 --gold 1000000000 --account local --character 3 --reason "用户授权追加测试货币"
+.\Serve110.Host.exe --root <Server根目录> --gm-wallet $id --cera 10000000 --gold 1000000000 --account local --character 3 --reason "用户授权追加测试货币"
 ```
 
 命令的完整输入、前后两种余额、owner/epoch/revision 及构建身份与资产共同提交。取消准备或 SQL 失败时事务整体回滚。COMMIT 结果不明时沿用 owner 退休规则。再次发出原命令时，入口通过 SQL 核对持久回执后返回 `ReadBack=true`、`WalletGrant` 和 `CurrentCera/CurrentGold`。`LocalGmCeraMySql` 覆盖真实 MySQL 回滚、两种余额、超限及身份拒绝、重登录重放，以及角色 3 经当前用户管道发放并冷读一个回执。客户端显示由玩家重登录验收。

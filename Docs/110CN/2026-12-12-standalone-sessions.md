@@ -119,17 +119,28 @@ SQLite 成品在 `dist/WinServer110-SQLite-20261212`。`start.bat` 与 `stop.bat
 
 这轮也说明「按契约类型解析」还不够：**契约必须先在 DI 注册**，否则退回分支在 SQLite 下同样取不到。后续新增 110CN 扩展契约时，注册与执行器接线要一起加。
 
+### 第三轮：Host 产物改成 110 标识
+
+按「只改外部可见名称」的范围，把服务端 Host 的对外产物与进程名从 `Serve100.Host` 改成 `Serve110.Host`：
+
+- `Serve100.Host.csproj` 增加 `AssemblyName=Serve110.Host` 和中文 `Product`/`AssemblyTitle`。项目名、命名空间和其余四个程序集（`Serve100.Game`、`Serve100.Protocol`、`Serve100.Infrastructure`、`Serve100.Tests`）保持 `Serve100`，避免与既有 `Client110*` 类型和 100CN 版本族标识冲突。
+- `100CN`、`DNF100`、`Client100Profile.json`、`100级` 等内容与客户端版本族标识按要求保留：它们是真实版本区分和游戏内容，不是等级标注。
+- 连带更新：`MySqlHostAccess.cs` 的 `InternalsVisibleTo`、`BuildIdentity.ps1` 的必需产物清单、`BuildIdentity.cs` 与 `ArchitectureTests` 的程序集名映射（新增 `ProjectArtifacts` 统一映射）、`Smoke-Default.ps1`、登录器的启动与包校验、`START_SERVER.bat`/`STOP_SERVER.bat`、`Start-Game.ps1` 等工具入口以及相关文档。
+- 部署包是自包含发布，`Serve110.Host` 必须用 `dotnet publish -r win-x64 --self-contained` 产出 apphost、`deps.json` 与 `runtimeconfig.json`。框架依赖版 apphost 放进自包含目录会因为找不到共享运行时而直接退出；换程序集名后还必须同时部署重编的 `Serve100.Infrastructure.dll`，否则 `InternalsVisibleTo` 不匹配，启动即 `TypeLoadException`。
+
 ### 验证
 
 - Server Release 与登录器 Release 构建 0 警告 0 错误。
+- `Tool/Commands/TEST.bat` 默认 smoke：23/23 通过，7801 断言（含构建身份与架构边界）。
 - `Tool/Commands/TEST.bat --group storage,entry`：48/48 通过，2867 断言。
-- 部署到用户运行目录后，首次启动把 `saves/standalone.sqlite` 迁成 `saves/DNFLocalServer.sqlite3`（233472 字节原样保留），`FoundationReady`，频道 `192.168.0.167:28001` 与游戏 `192.168.0.167:28019` 监听，随后 `--request-stop` 正常退出；替换的是 `Serve100.Host.dll` 与 `Serve100.Infrastructure.dll`。
-- 第二轮修复后重新编译并部署 `Serve100.Host.dll`/`Serve100.Infrastructure.dll`，与构建产物哈希一致；服务端回到 `FoundationReady`，`192.168.0.167:28001` 可连，登录器可直接开始游戏。
+- 部署到用户运行目录后，首次启动把 `saves/standalone.sqlite` 迁成 `saves/DNFLocalServer.sqlite3`（233472 字节原样保留），`FoundationReady`，频道 `192.168.0.167:28001` 与游戏 `192.168.0.167:28019` 监听，随后 `--request-stop` 正常退出；替换的是 Host 与 Infrastructure 程序集。
+- C680/C120 两轮修复后重新编译并部署，服务端回到 `FoundationReady`，`192.168.0.167:28001` 可连，登录器可直接开始游戏；改名后运行目录只保留 `Serve110.Host.*` 与三个 `Serve100.*` 程序集。
 - 登录器产物 63.6 MB，`DNF.ico` 已是 exe 图标（`ExtractAssociatedIcon` 取到 32×32 的 DNF 图标）。
 
 ### 待验收
 
 - 游戏内：登录器开始游戏、选角、进入城镇。`Server/runtime/logs/server/<RunId>/events.jsonl` 应出现 `Client110HoneyTimeSynced` 一类结果，不再出现 `Gameplay command is PENDING`；城镇同步 C120 与切换频道也应完成而不断线。
 - 打开登录器确认窗口图标，并确认 exe 旁生成 `.DNF110CNLauncher`。
+- 改名后登录器从同目录 `Server` 启动的是 `Serve110.Host.exe`；如果直接双击旧的 `Serve100.Host.exe` 会找不到（该文件已从运行目录移除）。
 - 公会、拍卖、团本账本和部分 110CN 扩展进度仍是空读或写入拒绝；这些功能本轮没有实现。
 - 还有三个契约在单机 SQLite 下没有任何存储实现：`ILocalMedalGemStore`、`ILocalAdventurePurchaseStore`、`ILocalClient110AccountFlagStore`。它们的执行器在两种存储下都靠 `assets` 对象判定接线，SQLite 下仍判定不成立，相关请求会落到未处理命令并断开游戏连接。这是本轮之外的缺口，需要先决定这三项在单机是否保留再补存储。

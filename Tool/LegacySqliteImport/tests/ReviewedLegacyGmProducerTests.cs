@@ -219,9 +219,9 @@ internal static class ReviewedLegacyGmProducerTests
         string candidate = Directory.CreateDirectory(Path.Combine(root, "synthetic candidate")).FullName;
         var entries = new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            ["Serve100.Host.dll"] = "synthetic Host",
-            ["Serve100.Host.exe"] = "synthetic apphost",
-            ["Serve100.Host.deps.json"] = """{"libraries":{"MySqlConnector/2.6.2":{}}}""",
+            ["Serve110.Host.dll"] = "synthetic Host",
+            ["Serve110.Host.exe"] = "synthetic apphost",
+            ["Serve110.Host.deps.json"] = """{"libraries":{"MySqlConnector/2.6.2":{}}}""",
             ["Data/Pvf/Script.pvf"] = "different approved candidate PVF",
             ["Licenses/MySqlConnector-MIT.txt"] = "synthetic license fixture",
             ["config/server.json"] = """{"Storage":{"Provider":"MySql"}}""",

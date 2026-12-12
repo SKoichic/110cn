@@ -38,15 +38,15 @@ internal static class Local110ServerController
     public static string HostRoot(string serverDirectory)
     {
         string full = Path.GetFullPath(serverDirectory);
-        if (File.Exists(Path.Combine(full, "Serve100.Host.exe"))) return full;
+        if (File.Exists(Path.Combine(full, "Serve110.Host.exe"))) return full;
         string nested = Path.Combine(full, "game");
-        if (File.Exists(Path.Combine(nested, "Serve100.Host.exe"))) return nested;
+        if (File.Exists(Path.Combine(nested, "Serve110.Host.exe"))) return nested;
         return full;
     }
 
     public static bool IsValidServerPack(string directory)
         => !string.IsNullOrWhiteSpace(directory)
-           && File.Exists(Path.Combine(HostRoot(directory), "Serve100.Host.exe"));
+           && File.Exists(Path.Combine(HostRoot(directory), "Serve110.Host.exe"));
 
     public static bool IsSqlitePack(string serverDirectory)
     {
@@ -140,7 +140,7 @@ internal static class Local110ServerController
             return new ServerStatus(false, serverDir, "", channel, game, null, "未找到登录器旁的 Server 单机服务端");
 
         string gameDir = HostRoot(serverDir);
-        int? pid = FindGameHostPid(Path.Combine(gameDir, "Serve100.Host.exe"));
+        int? pid = FindGameHostPid(Path.Combine(gameDir, "Serve110.Host.exe"));
         bool listening = IsPortListening(channel) && IsPortListening(game);
         bool running = pid is not null && listening;
         string summary = running
@@ -157,7 +157,7 @@ internal static class Local110ServerController
             throw new InvalidOperationException("未找到单机服务端。请把服务端放在登录器同目录的 Server 文件夹。");
 
         string gameDir = HostRoot(serverDirectory);
-        string hostExe = Path.Combine(gameDir, "Serve100.Host.exe");
+        string hostExe = Path.Combine(gameDir, "Serve110.Host.exe");
         int channelPort = ReadChannelPort(serverDirectory);
         int gamePort = ReadGamePort(serverDirectory);
         bool sqlite = IsSqlitePack(serverDirectory);
@@ -208,7 +208,7 @@ internal static class Local110ServerController
             }
         }
 
-        // 3. 拉起 Serve100.Host.exe（本地直连模式）
+        // 3. 拉起 Serve110.Host.exe（本地直连模式）
         if (FindGameHostPid(hostExe) is null || !IsPortListening(channelPort) || !IsPortListening(gamePort))
         {
             onStage("正在启动 110CN 服务端，等待 FoundationReady…");
@@ -231,7 +231,7 @@ internal static class Local110ServerController
             if (!sqlite)
                 hostPsi.Environment["S9A1_SERVER__CLIENT110BRIDGEENABLED"] = "true";
 
-            var hostProcess = Process.Start(hostPsi) ?? throw new InvalidOperationException("无法启动 Serve100.Host.exe。");
+            var hostProcess = Process.Start(hostPsi) ?? throw new InvalidOperationException("无法启动 Serve110.Host.exe。");
             var readyTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 
             _ = PumpStreamAsync(hostProcess.StandardOutput, outLog, line =>
@@ -296,7 +296,7 @@ internal static class Local110ServerController
         if (!IsValidServerPack(serverDirectory)) return;
 
         string gameDir = HostRoot(serverDirectory);
-        string hostExe = Path.Combine(gameDir, "Serve100.Host.exe");
+        string hostExe = Path.Combine(gameDir, "Serve110.Host.exe");
         int? hostPid = FindGameHostPid(hostExe);
 
         if (hostPid is not null)

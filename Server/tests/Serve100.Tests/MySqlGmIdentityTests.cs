@@ -110,7 +110,7 @@ internal static class MySqlGmIdentityTests
             port = ((IPEndPoint)reservation.LocalEndpoint).Port;
         }
         string build = Program.Build.Source.GetProperty("Configuration").GetString()!.ToLowerInvariant();
-        string host = Path.Combine(Program.Root, "artifacts", "bin", "Serve100.Host", build, "Serve100.Host.dll");
+        string host = Path.Combine(Program.Root, "artifacts", "bin", "Serve100.Host", build, "Serve110.Host.dll");
         var start = new ProcessStartInfo("dotnet")
         {
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true

@@ -6,7 +6,7 @@ $sourceSnapshotOnly=$sourceArguments -contains '--snapshot-only'
 $sourceArguments=@($sourceArguments | Where-Object {$_ -ne '--snapshot-only'})
 $sourceRoot=[IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
 $sourceNext=Join-Path $sourceRoot 'Server'
-$sourceHost=Join-Path $sourceNext 'artifacts/bin/Serve100.Host/release/Serve100.Host.dll'
+$sourceHost=Join-Path $sourceNext 'artifacts/bin/Serve100.Host/release/Serve110.Host.dll'
 $sourceReadyRoot=$sourceNext
 for($sourceIndex=0;$sourceIndex -lt $sourceArguments.Count-1;$sourceIndex++) {
     if($sourceArguments[$sourceIndex] -eq '--root') {

@@ -10,8 +10,8 @@ internal sealed record CutoverCandidateProof(string Format, string ManifestSha25
 internal sealed class ReviewedCandidateArtifact : IDisposable
 {
     private const string ManifestName = "release-manifest.json";
-    private const string HostAssembly = "Serve100.Host.dll";
-    private const string HostExecutable = "Serve100.Host.exe";
+    private const string HostAssembly = "Serve110.Host.dll";
+    private const string HostExecutable = "Serve110.Host.exe";
     private const string Pvf = "Data/Pvf/Script.pvf";
     private const int MaxMetadata = 2 * 1024 * 1024;
     private const int MaxFiles = 4096;
@@ -76,7 +76,7 @@ internal sealed class ReviewedCandidateArtifact : IDisposable
                     string.Equals(entry.Path, ManifestName, StringComparison.OrdinalIgnoreCase) || !entries.TryAdd(entry.Path!, entry))
                     throw new InvalidDataException("The candidate manifest contains an invalid or duplicate path.");
             }
-            string[] required = [HostAssembly, HostExecutable, Pvf, "Serve100.Host.deps.json", "config/server.json",
+            string[] required = [HostAssembly, HostExecutable, Pvf, "Serve110.Host.deps.json", "config/server.json",
                 "config/local.example.json", "Licenses/MySqlConnector-MIT.txt"];
             if (required.Any(name => !entries.TryGetValue(name, out var entry) || entry.Path != name))
                 throw new InvalidDataException("The candidate is missing a required Host, resource, configuration or license artifact.");
@@ -96,7 +96,7 @@ internal sealed class ReviewedCandidateArtifact : IDisposable
                     !Convert.ToHexString(await SHA256.HashDataAsync(file, token)).Equals(entry.SHA256, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException($"The candidate file differs from its reviewed manifest: {name}.");
                 if (name.EndsWith(".deps.json", StringComparison.OrdinalIgnoreCase))
-                    await VerifyDependenciesAsync(file, name == "Serve100.Host.deps.json", token);
+                    await VerifyDependenciesAsync(file, name == "Serve110.Host.deps.json", token);
             }
             await VerifyConfigurationAsync(opened["config/server.json"], opened["config/local.example.json"], token);
             var proof = new CutoverCandidateProof("S9A1-CutoverCandidateVerification/v1", manifestSha256,

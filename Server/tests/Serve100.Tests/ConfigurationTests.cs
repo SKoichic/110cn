@@ -138,7 +138,7 @@ internal static class ConfigurationTests
         foreach(bool envOverride in new[]{false,true})
         {
             string root=Root(envOverride?"environment stop":"local stop"),cwd=Path.Combine(Program.Work,"configuration unrelated cwd");Directory.CreateDirectory(cwd);
-            string bat=Path.GetFullPath("STOP_SERVER.bat",root),host=Path.GetFullPath("artifacts/bin/Serve100.Host/release/Serve100.Host.dll",root);
+            string bat=Path.GetFullPath("STOP_SERVER.bat",root),host=Path.GetFullPath("artifacts/bin/Serve100.Host/release/Serve110.Host.dll",root);
             bool successful=false;
             try
             {
@@ -177,7 +177,7 @@ internal static class ConfigurationTests
     {
         string temporary=Path.GetFullPath(Path.Combine(Path.GetTempPath(),"Serve100.Next-long-bat-"+Guid.NewGuid().ToString("N")));
         string root=Path.Combine(temporary,"host root with spaces"),cwd=Path.Combine(temporary,"unrelated cwd");
-        const string hostRelative="artifacts/bin/Serve100.Host/release/Serve100.Host.dll";
+        const string hostRelative="artifacts/bin/Serve100.Host/release/Serve110.Host.dll";
         while(Path.GetFullPath(hostRelative,root).Length<=270)root=Path.Combine(root,"long path segment");
         string host=Path.GetFullPath(hostRelative,root),start=Path.Combine(root,"START_SERVER.bat"),stop=Path.Combine(root,"STOP_SERVER.bat");
         bool successful=false;

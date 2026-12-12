@@ -301,14 +301,14 @@ internal sealed partial class LauncherForm
     {
         using var dialog = new FolderBrowserDialog
         {
-            Description = "选择单机服务端目录（包含 Serve100.Host.exe 或 game\\Serve100.Host.exe）",
+            Description = "选择单机服务端目录（包含 Serve110.Host.exe 或 game\\Serve110.Host.exe）",
             UseDescriptionForTitle = true,
             SelectedPath = Directory.Exists(server110Status.ServerDirectory) ? server110Status.ServerDirectory : root
         };
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
         if (!Local110ServerController.IsValidServerPack(dialog.SelectedPath))
         {
-            Toast("所选目录缺少 Serve100.Host.exe，请选择单机服务端目录。");
+            Toast("所选目录缺少 Serve110.Host.exe，请选择单机服务端目录。");
             return;
         }
         serverPackDir = dialog.SelectedPath;
@@ -572,7 +572,7 @@ internal sealed partial class LauncherForm
             return;
         }
         string hostRoot = server110Status.GameDirectory;
-        string exe = Path.Combine(hostRoot, "Serve100.Host.exe");
+        string exe = Path.Combine(hostRoot, "Serve110.Host.exe");
         if (!Local110ServerController.IsPortListening(17871))
         {
             var start = new ProcessStartInfo(exe)

@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $taskRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $taskAudit = Join-Path $taskRoot 'artifacts\audit'
 New-Item -ItemType Directory -Path $taskAudit -Force | Out-Null
@@ -7,7 +7,8 @@ $taskStderr = Join-Path $taskAudit 'default-start.stderr.txt'
 $taskReceipt = Join-Path $taskAudit 'default-start.json'
 $taskBuild = Get-Content -LiteralPath (Join-Path $taskRoot 'artifacts\build\identity.json') -Raw | ConvertFrom-Json
 $taskHostAssemblies = @('Serve100.Host','Serve100.Protocol','Serve100.Game','Serve100.Infrastructure') | ForEach-Object {
-    $taskDll = Join-Path $taskRoot ('artifacts\bin\Serve100.Host\release\' + $_ + '.dll')
+    $taskName = if ($_ -eq 'Serve100.Host') { 'Serve110.Host' } else { $_ }
+    $taskDll = Join-Path $taskRoot ('artifacts\bin\Serve100.Host\release\' + $taskName + '.dll')
     [pscustomobject]@{ Project=$_; Path=$taskDll; Sha256=(Get-FileHash -LiteralPath $taskDll -Algorithm SHA256).Hash }
 }
 $taskTracePath = Join-Path $taskRoot 'runtime\logs\frames.jsonl'

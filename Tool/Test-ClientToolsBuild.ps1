@@ -347,7 +347,7 @@ try {
         # validator; this step does not claim a live listener or start Host.
         $serverRoot=Join-Path $fixture 'server root with spaces'
         $null=[IO.Directory]::CreateDirectory((Join-Path $serverRoot 'runtime'))
-        $serverHost=Join-Path $serverRoot 'Serve100.Host.dll'
+        $serverHost=Join-Path $serverRoot 'Serve110.Host.dll'
         [IO.File]::WriteAllText($serverHost,'synthetic host identity',$utf8)
         $image=Join-Path $serverRoot 'dotnet.exe'
         $snapshot=[pscustomobject]@{ProcessId=17;ExecutablePath=$image;CommandLine=('"'+$image+'" "'+$serverHost+'" --root "'+$serverRoot+'"')}
@@ -385,7 +385,7 @@ try {
         # production listener lookup and actual Host/receipt file validation.
         $serverRoot=Join-Path $fixture 'server root with spaces'
         $image=Join-Path $serverRoot 'dotnet.exe'
-        $snapshot=[pscustomobject]@{ProcessId=17;ExecutablePath=$image;CommandLine=('"'+$image+'" "'+(Join-Path $serverRoot 'Serve100.Host.dll')+'" --root "'+$serverRoot+'"')}
+        $snapshot=[pscustomobject]@{ProcessId=17;ExecutablePath=$image;CommandLine=('"'+$image+'" "'+(Join-Path $serverRoot 'Serve110.Host.dll')+'" --root "'+$serverRoot+'"')}
         $observed=[pscustomobject]@{Path=$image;StartTime=[DateTime]::new(123456789,[DateTimeKind]::Utc);HasExited=$false}
         $observed | Add-Member -MemberType ScriptMethod -Name Refresh -Value {}
         function Get-NetTCPConnection {

@@ -70,7 +70,7 @@ internal static class BatTests
         }
         string label=layered?"Effective configuration":mode==SmokeMode.Foundation?"Next":mode.ToString();
         string root=Path.Combine(Program.Work,label+" smoke with spaces"),cwd=Path.Combine(Program.Work,"unrelated cwd");Directory.CreateDirectory(cwd);
-        const string hostRelative="artifacts/bin/Serve100.Host/release/Serve100.Host.dll";
+        const string hostRelative="artifacts/bin/Serve100.Host/release/Serve110.Host.dll";
         const string pvfRelative="resources/synthetic BAT probe.pvf";
         if(mode==SmokeMode.Counter)
         {
@@ -150,7 +150,7 @@ internal static class BatTests
             Check.True(ports.All(port=>port>0));Check.Equal(2,ports.Distinct().Count());
             Check.Equal(foundationState.DatabaseId,metadata.GetProperty("DatabaseId").GetGuid());
             Check.True(!metadata.GetProperty("LocalEntry").GetBoolean());
-            string copiedHost=Path.GetFullPath("artifacts/bin/Serve100.Host/release/Serve100.Host.dll",root);
+            string copiedHost=Path.GetFullPath("artifacts/bin/Serve100.Host/release/Serve110.Host.dll",root);
             Check.True(string.Equals(copiedHost,NormalizeNativePath(metadata.GetProperty("HostPath").GetString()!),StringComparison.OrdinalIgnoreCase));
             Check.Equal(Program.Build.HostOutputAssemblies.Single(assembly=>assembly.Project=="Serve100.Host").Sha256,
                 metadata.GetProperty("HostSha256").GetString());
@@ -324,7 +324,7 @@ internal static class BatTests
         string next=Path.Combine(fixture,"Server"),commands=Path.Combine(fixture,"Tool","Commands"),cwd=Path.Combine(fixture,"unrelated cwd");
         string audit=Path.Combine(Program.Work,live?"root-entry-bat":"root-entry-bat-offline");
         Directory.CreateDirectory(audit);Directory.CreateDirectory(commands);Directory.CreateDirectory(cwd);Directory.CreateDirectory(Path.Combine(next,"config"));
-        string host=Path.Combine(next,"artifacts/bin/Serve100.Host/release/Serve100.Host.dll");
+        string host=Path.Combine(next,"artifacts/bin/Serve100.Host/release/Serve110.Host.dll");
         Check.True(host.Length<260 && fixture.Contains(' '),"This fixture isolates native relative BAT resolution from MAX_PATH");CopyHost(next);
         var dlls=Program.Build.HostOutputAssemblies.Select(assembly=>new{assembly.Project,Path=Path.Combine(next,"artifacts/bin/Serve100.Host/release",assembly.File),
             Sha256=Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(Path.Combine(next,"artifacts/bin/Serve100.Host/release",assembly.File))))}).ToArray();

@@ -159,7 +159,7 @@ internal static class MySqlHostStartupTests
         get
         {
             string configuration = Program.Build.Source.GetProperty("Configuration").GetString()!.ToLowerInvariant();
-            return Path.Combine(Program.Root, "artifacts", "bin", "Serve100.Host", configuration, "Serve100.Host.dll");
+            return Path.Combine(Program.Root, "artifacts", "bin", "Serve100.Host", configuration, "Serve110.Host.dll");
         }
     }
 

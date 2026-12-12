@@ -47,7 +47,7 @@ foreach(bool start in new[]{false,true})
 }
 Assert(!LauncherServerControl.IsReady(serverRoot),"Missing ready file is offline");
 Directory.CreateDirectory(Path.Combine(serverRoot,"Server","runtime"));
-string host=Path.Combine(serverRoot,"Server","Serve100.Host.dll");File.WriteAllText(host,"fixture");
+string host=Path.Combine(serverRoot,"Server","Serve110.Host.dll");File.WriteAllText(host,"fixture");
 string ready=Path.Combine(serverRoot,"Server","runtime","next-ready.json");
 using(var self=System.Diagnostics.Process.GetCurrentProcess())
 {

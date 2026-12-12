@@ -145,10 +145,10 @@ internal static class InputPreflightTests
     {
         string root=NewRoot("CLI Synthetic");PopulateSynthetic(root);var before=Snapshot(root);
         string configuration=Program.Build.Source.GetProperty("Configuration").GetString()!.ToLowerInvariant();
-        string output=Path.Combine(Program.Root,"artifacts/bin/Serve100.Host",configuration),dll=Path.Combine(output,"Serve100.Host.dll");
+        string output=Path.Combine(Program.Root,"artifacts/bin/Serve100.Host",configuration),dll=Path.Combine(output,"Serve110.Host.dll");
         foreach(bool direct in new[]{false,true})
         {
-            string command=direct?Path.Combine(output,OperatingSystem.IsWindows()?"Serve100.Host.exe":"Serve100.Host"):"dotnet";
+            string command=direct?Path.Combine(output,ProjectArtifacts.ExecutableFile("Serve100.Host")):"dotnet";
             string[] args=direct?["--root",root,"--check-inputs","--evidence-root","explicit missing evidence"]:[dll,"--root",root,"--check-inputs","--evidence-root","explicit missing evidence"];
             var actual=await Run(command,args);Check.Equal(1,actual.Exit);Check.Equal("",actual.Error);
             using var report=JsonDocument.Parse(actual.Output);Check.Equal("InputPreflightFailed",report.RootElement.GetProperty("Outcome").GetString());

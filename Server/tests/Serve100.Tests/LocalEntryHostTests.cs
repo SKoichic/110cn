@@ -333,7 +333,7 @@ internal static partial class LocalEntryHostTests
             Check.Equal(storage.DatabaseId,metadata.GetProperty("DatabaseId").GetGuid());
             Check.Equal(storage.PvfSha256,metadata.GetProperty("PvfSha256").GetString());
             var activeStorage=await CheckHostStorage(storage,previousGeneration+1,held:true);
-            string host=Path.Combine(root,"artifacts/bin/Serve100.Host/release/Serve100.Host.dll");
+            string host=Path.Combine(root,"artifacts/bin/Serve100.Host/release/Serve110.Host.dll");
             // Use the existing native-module assertion policy: an extended
             // drive/UNC prefix names the same deployed file; retain its SHA checks.
             Check.Equal(NormalizeHostPath(host),NormalizeHostPath(metadata.GetProperty("HostPath").GetString()!));

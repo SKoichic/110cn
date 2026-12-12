@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType><ServerGarbageCollection>true</ServerGarbageCollection>
     <TieredCompilation>false</TieredCompilation>
+    <!-- 对外产物与进程名使用 110 标识；命名空间与其余项目程序集名保持 Serve100，避免与既有 Client110/100CN 标识冲突。 -->
+    <AssemblyName>Serve110.Host</AssemblyName>
+    <Product>DNF 110CN 单机服务端</Product>
+    <AssemblyTitle>DNF 110CN 单机服务端</AssemblyTitle>
     <PublishReadyToRun Condition="'$(PublishReadyToRun)' == '' and '$(Configuration)' == 'Release' and '$(RuntimeIdentifier)' != ''">true</PublishReadyToRun>
   </PropertyGroup>
   <ItemGroup>

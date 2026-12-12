@@ -26,7 +26,7 @@ if($PSBoundParameters.ContainsKey('StoppedDataBackup') -and [string]::IsNullOrWh
 if($StoppedDataBackup -and ($isolated -or $Mode -notin @('Start','BuildRun'))){throw 'StoppedDataBackup requires a normal default-root Start or BuildRun.'}
 $next=if($isolated){[IO.Path]::GetFullPath($ServerRoot).TrimEnd('\','/')}else{Join-Path $Root 'Server'}
 if($isolated -and (!$ServerOnly -or !$next.StartsWith((Join-Path $Root 'Work')+'\',[StringComparison]::OrdinalIgnoreCase))){throw 'An overridden ServerRoot must be inside Repository/Work and requires -ServerOnly.'}
-$hostFile=Join-Path $next 'artifacts/bin/Serve100.Host/release/Serve100.Host.dll'
+$hostFile=Join-Path $next 'artifacts/bin/Serve100.Host/release/Serve110.Host.dll'
 $runtime=Join-Path $next 'runtime'
 $receiptFile=Join-Path $runtime 'local-run.json'
 $readyFile=Join-Path $runtime 'next-ready.json'

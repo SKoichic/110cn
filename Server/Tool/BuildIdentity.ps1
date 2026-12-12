@@ -249,8 +249,8 @@ function Artifact-State([string]$BuildConfiguration) {
     foreach ($taskProject in @('Serve100.Tests','Serve100.Host')) {
         $taskDirectory = Join-Path $taskRoot ('artifacts/bin/'+$taskProject+'/'+$BuildConfiguration.ToLowerInvariant())
         if (![IO.Directory]::Exists($taskDirectory)) { throw "Build artifact directory missing: $taskProject" }
-        $taskRequired = @('Serve100.Host.dll','Serve100.Protocol.dll','Serve100.Game.dll','Serve100.Infrastructure.dll',
-            'Serve100.Host.deps.json','Serve100.Host.runtimeconfig.json')
+        $taskRequired = @('Serve110.Host.dll','Serve100.Protocol.dll','Serve100.Game.dll','Serve100.Infrastructure.dll',
+            'Serve110.Host.deps.json','Serve110.Host.runtimeconfig.json')
         if ($taskProject -eq 'Serve100.Tests') { $taskRequired += @('Serve100.Tests.dll','Serve100.Tests.deps.json','Serve100.Tests.runtimeconfig.json') }
         foreach ($taskName in $taskRequired) {
             if (![IO.File]::Exists((File-SystemPath (Join-Path $taskDirectory $taskName)))) { throw "Required build artifact missing: $taskProject/$taskName" }

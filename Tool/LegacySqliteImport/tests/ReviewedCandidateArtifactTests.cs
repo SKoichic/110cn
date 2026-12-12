@@ -16,9 +16,9 @@ internal static class ReviewedCandidateArtifactTests
         Directory.CreateDirectory(root);
         var files = new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            ["Serve100.Host.dll"] = "synthetic Host",
-            ["Serve100.Host.exe"] = "synthetic apphost",
-            ["Serve100.Host.deps.json"] = """{"libraries":{"MySqlConnector/2.6.2":{}}}""",
+            ["Serve110.Host.dll"] = "synthetic Host",
+            ["Serve110.Host.exe"] = "synthetic apphost",
+            ["Serve110.Host.deps.json"] = """{"libraries":{"MySqlConnector/2.6.2":{}}}""",
             ["Data/Pvf/Script.pvf"] = "synthetic PVF",
             ["Licenses/MySqlConnector-MIT.txt"] = "synthetic license fixture",
             ["config/server.json"] = """{"Storage":{"Provider":"MySql"}}""",
@@ -40,7 +40,7 @@ internal static class ReviewedCandidateArtifactTests
             {
                 var proof = verified.Proof;
                 Require(proof.ManifestSha256 == sha && proof.BuildId == buildId && proof.SourceCommit == commit &&
-                    proof.HostAssemblySha256 == Hash(files["Serve100.Host.dll"]) && proof.PvfSha256 == Hash(files["Data/Pvf/Script.pvf"]) &&
+                    proof.HostAssemblySha256 == Hash(files["Serve110.Host.dll"]) && proof.PvfSha256 == Hash(files["Data/Pvf/Script.pvf"]) &&
                     proof.Files == files.Count + 1, "Candidate evidence omitted a verified identity");
                 Write("surprise.dll", "extra");
                 try
@@ -52,20 +52,20 @@ internal static class ReviewedCandidateArtifactTests
                 File.Delete(Path.Combine(root, "surprise.dll"));
             }
             await Reject(new string('0', 64), "reviewed digest");
-            Write("Serve100.Host.dll", "tampered same path");
-            await Reject(sha, "Serve100.Host.dll");
-            Write("Serve100.Host.dll", files["Serve100.Host.dll"]);
+            Write("Serve110.Host.dll", "tampered same path");
+            await Reject(sha, "Serve110.Host.dll");
+            Write("Serve110.Host.dll", files["Serve110.Host.dll"]);
             await Reject(Seal("serve100.host.dll"), "duplicate path");
             await Reject(Seal("../escaped.dll"), "invalid or duplicate");
             Write("unrelated.db-wal", "sensitive sidecar fixture");
             await Reject(Seal(), "private");
             File.Delete(Path.Combine(root, "unrelated.db-wal"));
 
-            files["Serve100.Host.deps.json"] = """{"libraries":{"MySqlConnector/2.6.2":{},"Microsoft.Data.Sqlite/10.0.9":{}}}""";
-            Write("Serve100.Host.deps.json", files["Serve100.Host.deps.json"]);
+            files["Serve110.Host.deps.json"] = """{"libraries":{"MySqlConnector/2.6.2":{},"Microsoft.Data.Sqlite/10.0.9":{}}}""";
+            Write("Serve110.Host.deps.json", files["Serve110.Host.deps.json"]);
             await Reject(Seal(), "dependency graph");
-            files["Serve100.Host.deps.json"] = """{"libraries":{"MySqlConnector/2.6.2":{}}}""";
-            Write("Serve100.Host.deps.json", files["Serve100.Host.deps.json"]);
+            files["Serve110.Host.deps.json"] = """{"libraries":{"MySqlConnector/2.6.2":{}}}""";
+            Write("Serve110.Host.deps.json", files["Serve110.Host.deps.json"]);
             files["config/server.json"] = """{"Storage":{"Provider":"MySql","Database":"old.db"}}""";
             Write("config/server.json", files["config/server.json"]);
             await Reject(Seal(), "configuration template");

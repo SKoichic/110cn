@@ -6,7 +6,7 @@ try {
     try {
         # The Host CLI shares effective configuration and verifies its own live
         # process/build before preparing the isolated launcher project bridge.
-        $lines=@(& dotnet 'artifacts/bin/Serve100.Host/release/Serve100.Host.dll' --root $nextRoot --prepare-client)
+        $lines=@(& dotnet 'artifacts/bin/Serve100.Host/release/Serve110.Host.dll' --root $nextRoot --prepare-client)
         if($LASTEXITCODE -ne 0){throw 'Next client preparation failed. Start this candidate server first.'}
         $receipt=($lines -join "`n") | ConvertFrom-Json
         if($receipt.Outcome -ne 'ClientLaunchPrepared'){throw 'Unexpected Next client preparation receipt.'}

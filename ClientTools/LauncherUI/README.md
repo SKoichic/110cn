@@ -25,7 +25,7 @@ dotnet run --project .\ClientTools\LauncherUI\LauncherUI.csproj
 dotnet publish .\ClientTools\LauncherUI\LauncherUI.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o .\Work\LauncherUI
 ```
 
-发布后运行 `Work\LauncherUI\DNF110CNLauncherUI.exe`（程序集名与产物品名都是 `DNF110CNLauncherUI`，图标取 `wwwroot/assets/DNF.ico`，同时写入 exe 与窗口图标）。发布目录的上级目录需要包含 S9A1 发布包的 `Serve100.Host.exe`、`Start-Game.ps1`、`ClientTools` 和 `Server`；源码运行时用 `--root` 指定仓库根目录。
+发布后运行 `Work\LauncherUI\DNF110CNLauncherUI.exe`（程序集名与产物品名都是 `DNF110CNLauncherUI`，图标取 `wwwroot/assets/DNF.ico`，同时写入 exe 与窗口图标）。发布目录的上级目录需要包含 S9A1 发布包的 `Serve110.Host.exe`、`Start-Game.ps1`、`ClientTools` 和 `Server`；源码运行时用 `--root` 指定仓库根目录。
 
 登录器全部私有状态写在可执行文件旁的 `.DNF110CNLauncher`：`settings.json`、`standalone-account.json`、`catalogs/`、`logs/`、`ui/` 和 `webview2/`。整个发布目录因此可以直接拷走；旧版本写在 `%LOCALAPPDATA%\S9A1\LauncherUI` 的同名文件第一次运行时复制过来。只有 exe 所在目录不可写时才退回该用户目录。
 

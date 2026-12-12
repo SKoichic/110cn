@@ -39,7 +39,8 @@ internal static class BuildIdentity
         var assemblies=new List<ArtifactIdentity>();var hostAssemblies=new List<ArtifactIdentity>();
         foreach(string project in new[]{"Serve100.Host","Serve100.Protocol","Serve100.Game","Serve100.Infrastructure","Serve100.Tests"})
         {
-            string name=project+".dll",path=Path.Combine(AppContext.BaseDirectory,name);
+            // Host 的对外产物名是 Serve110.Host；项目名与 artifacts 目录仍按 Serve100.Host 组织。
+            string name=ProjectArtifacts.AssemblyFile(project),path=Path.Combine(AppContext.BaseDirectory,name);
             assemblies.Add(Describe(project,name,path));
             if(project!="Serve100.Tests")
             {

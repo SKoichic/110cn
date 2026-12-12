@@ -38,12 +38,12 @@ function Resolve-ClientNativeServerReady {
     $hostPath=$null;$hostIndex=-1
     if ([IO.Path]::GetFileName($image) -ieq 'dotnet.exe') {
         for($index=1;$index -lt $arguments.Count;$index++) {
-            if([IO.Path]::GetFileName($arguments[$index]) -ieq 'Serve100.Host.dll') {
+            if([IO.Path]::GetFileName($arguments[$index]) -ieq 'Serve110.Host.dll') {
                 if($hostPath -or ![IO.Path]::IsPathRooted($arguments[$index])){throw 'Local server Host path is ambiguous or relative.'}
                 $hostPath=[IO.Path]::GetFullPath($arguments[$index]);$hostIndex=$index
             }
         }
-    } elseif ([IO.Path]::GetFileName($image) -ieq 'Serve100.Host.exe') {
+    } elseif ([IO.Path]::GetFileName($image) -ieq 'Serve110.Host.exe') {
         $hostPath=[IO.Path]::ChangeExtension($image,'.dll');$hostIndex=0
     }
     if(!$hostPath){throw 'The channel listener is not the matching Serve100.Host process.'}

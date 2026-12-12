@@ -53,7 +53,7 @@ internal static class RaidCloudHostTests
             ["Lifecycle"]=new JsonObject{["StopFile"]="runtime/stop.request"}
         };
         await File.WriteAllTextAsync(Path.Combine(root,"config/server.json"),config.ToJsonString(),token);
-        string host=Path.Combine(Program.Root,"artifacts/bin/Serve100.Host/release/Serve100.Host.dll");
+        string host=Path.Combine(Program.Root,"artifacts/bin/Serve100.Host/release/Serve110.Host.dll");
         var info=new ProcessStartInfo("dotnet"){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,WorkingDirectory=root};
         foreach(string value in new[]{host,"--root",root,"--expected-storage",prepared.DatabaseId.ToString("D"),"0"})info.ArgumentList.Add(value);
         foreach(string name in info.Environment.Keys.Where(name=>name.StartsWith(EffectiveConfiguration.EnvironmentPrefix,StringComparison.OrdinalIgnoreCase)).ToArray())info.Environment.Remove(name);

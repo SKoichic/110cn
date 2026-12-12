@@ -162,7 +162,7 @@ function Stop-ReleaseBlockingServers {
         $record = Get-CimInstance Win32_Process -Filter ('ProcessId=' + $ownerId)
         if (!$record) { continue }
         $rootMatch = [regex]::Match([string]$record.CommandLine,'(?:^|\s)--root\s+(?:"([^"]+)"|(\S+))')
-        if (!$record.ExecutablePath -or [IO.Path]::GetFileName($record.ExecutablePath) -notin @('Serve100.Host.exe','dotnet.exe') -or !$rootMatch.Success) {
+        if (!$record.ExecutablePath -or [IO.Path]::GetFileName($record.ExecutablePath) -notin @('Serve110.Host.exe','dotnet.exe') -or !$rootMatch.Success) {
             throw ('端口被无法确认归属的进程占用，未自动关闭：PID=' + $ownerId + '，程序=' + $record.ExecutablePath)
         }
         $serverRoot = $rootMatch.Groups[1].Value
@@ -174,7 +174,7 @@ function Stop-ReleaseBlockingServers {
             $null = $process.Handle
             if (!$ready -or $ready.ProcessId -ne $ownerId -or $ready.StartedUtcTicks -ne $process.StartTime.ToUniversalTime().Ticks -or
                 !(Test-ReleasePath $process.MainModule.FileName $record.ExecutablePath) -or
-                [IO.Path]::GetFileName([string]$ready.HostPath) -ne 'Serve100.Host.dll' -or
+                [IO.Path]::GetFileName([string]$ready.HostPath) -ne 'Serve110.Host.dll' -or
                 !(Test-Path -LiteralPath $ready.HostPath -PathType Leaf) -or
                 (Get-FileHash -LiteralPath $ready.HostPath -Algorithm SHA256).Hash -ne $ready.HostSha256) { throw '端口占用服务端的就绪身份无法核对，未自动关闭。' }
             $isDotnet = [IO.Path]::GetFileName($record.ExecutablePath) -eq 'dotnet.exe'
@@ -189,12 +189,12 @@ function Stop-ReleaseBlockingServers {
     }
 }
 function Get-ReleaseServer($Receipt, [string]$PackageRoot) {
-    if (!$Receipt -or !(Test-ReleasePath ([string]$Receipt.HostPath) (Join-Path $PackageRoot 'Serve100.Host.dll'))) { return $null }
+    if (!$Receipt -or !(Test-ReleasePath ([string]$Receipt.HostPath) (Join-Path $PackageRoot 'Serve110.Host.dll'))) { return $null }
     $process = Get-Process -Id ([int]$Receipt.ProcessId) -ErrorAction SilentlyContinue
     if (!$process) { return $null }
     try {
         if ($process.HasExited -or $process.StartTime.ToUniversalTime().Ticks -ne [long]$Receipt.StartedUtcTicks -or
-            !(Test-ReleasePath $process.MainModule.FileName (Join-Path $PackageRoot 'Serve100.Host.exe'))) { $process.Dispose(); return $null }
+            !(Test-ReleasePath $process.MainModule.FileName (Join-Path $PackageRoot 'Serve110.Host.exe'))) { $process.Dispose(); return $null }
         $record = Get-CimInstance Win32_Process -Filter ('ProcessId=' + $process.Id)
         # Exact executable, creation time and quoted root must all belong to this package.
         $rootArgument = '--root ' + (Quote-ReleaseArgument $PackageRoot)
@@ -208,7 +208,7 @@ function Stop-ReleaseServer([string]$PackageRoot, $Receipt) {
     $process = Get-ReleaseServer $Receipt $PackageRoot
     if (!$process) { return }
     try {
-        & (Join-Path $PackageRoot 'Serve100.Host.exe') --root $PackageRoot --request-stop
+        & (Join-Path $PackageRoot 'Serve110.Host.exe') --root $PackageRoot --request-stop
         if ($LASTEXITCODE -ne 0) { throw '请求旧服务端正常关闭失败。' }
         if (!$process.WaitForExit(30000)) { throw '旧服务端尚未完成保存和关闭；停止本次启动，请查看 runtime/logs。' }
     } finally { $process.Dispose() }
@@ -327,14 +327,14 @@ function Start-ReleaseExitWatch([string]$PackageRoot, $Ready, $Game) {
 function Wait-ReleaseReady([string]$PackageRoot, $Process, [string]$RunId, [int]$Seconds) {
     $deadline = [DateTime]::UtcNow.AddSeconds($Seconds)
     $startupLogs = Join-Path $PackageRoot ('runtime/logs/startup/' + $RunId)
-    $hostHash = (Get-FileHash -LiteralPath (Join-Path $PackageRoot 'Serve100.Host.dll') -Algorithm SHA256).Hash
+    $hostHash = (Get-FileHash -LiteralPath (Join-Path $PackageRoot 'Serve110.Host.dll') -Algorithm SHA256).Hash
     do {
         if ($Process.HasExited) { throw ('服务端启动失败，退出码：' + $Process.ExitCode + '；启动日志目录：' + $startupLogs) }
         $ready = $null
         try { $ready = Read-ReleaseJson (Join-Path $PackageRoot 'runtime/next-ready.json') } catch { } # Writer may still be completing the receipt.
         if ($ready -and $ready.RunId -eq $RunId -and $ready.ProcessId -eq $Process.Id -and
             $ready.StartedUtcTicks -eq $Process.StartTime.ToUniversalTime().Ticks -and
-            (Test-ReleasePath $ready.HostPath (Join-Path $PackageRoot 'Serve100.Host.dll')) -and
+            (Test-ReleasePath $ready.HostPath (Join-Path $PackageRoot 'Serve110.Host.dll')) -and
             $ready.HostSha256 -eq $hostHash -and $ready.LocalEntry -and $ready.ChannelPort -eq 7001 -and $ready.GamePort -eq 10019) {
             if ($ready.NativePartyNotices -isnot [bool] -or !$ready.NativePartyNotices) {
                 throw '当前服务端未启用原生队伍通知；无法为配套启动器准备桥接配置。'
@@ -361,7 +361,7 @@ function Invoke-ReleaseStart {
         $resource = Join-Path $packageRoot 'ClientTools/ResourceCompatibility/DNF100ResourceLauncher.exe'
         $pluginScript = Join-Path $packageRoot 'ClientTools/QuickTest-Plugin.ps1'
         $pluginRoot = Join-Path $packageRoot 'Plugins/QuickTest100'
-        foreach ($file in @($launcher,$resource,$pluginScript,(Join-Path $packageRoot 'Serve100.Host.exe'))) {
+        foreach ($file in @($launcher,$resource,$pluginScript,(Join-Path $packageRoot 'Serve110.Host.exe'))) {
             if (![IO.File]::Exists($file)) { throw ('发布包不完整，缺少：' + $file) }
         }
         $plugin = $null
@@ -402,7 +402,7 @@ function Invoke-ReleaseStart {
         Set-ReleaseProgress 50 '初始化服务端资源' $(if($cachePresent){'正在校验并加载 PVF 缓存；百分比表示启动阶段。'}else{'本发布目录首次启动，需要构建 PVF 缓存，可能需要一两分钟；后续启动会复用。'})
         # Windows PowerShell Start-Process passes file handles to the child;
         # output continues to the files after this short-lived launcher exits.
-        $server = Start-Process -FilePath (Join-Path $packageRoot 'Serve100.Host.exe') -ArgumentList ('--root ' + (Quote-ReleaseArgument $packageRoot) + ' --run-id ' + $runId + ' --bounded-console') -WorkingDirectory $packageRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $startupLogs 'server.stdout.log') -RedirectStandardError (Join-Path $startupLogs 'server.stderr.log')
+        $server = Start-Process -FilePath (Join-Path $packageRoot 'Serve110.Host.exe') -ArgumentList ('--root ' + (Quote-ReleaseArgument $packageRoot) + ' --run-id ' + $runId + ' --bounded-console') -WorkingDirectory $packageRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $startupLogs 'server.stdout.log') -RedirectStandardError (Join-Path $startupLogs 'server.stderr.log')
         try { $ready = Wait-ReleaseReady $packageRoot $server $runId $ReadyTimeoutSeconds; $script:releaseStartupTimer.Stop() }
         catch {
             $original = $_
@@ -410,7 +410,7 @@ function Invoke-ReleaseStart {
                 # A failed Host may already be gone before StartTime can be read.
                 # Cleanup must never replace the original startup error or logs.
                 if (!$server.HasExited) {
-                    $owned = @{HostPath=(Join-Path $packageRoot 'Serve100.Host.dll');ProcessId=$server.Id;StartedUtcTicks=$server.StartTime.ToUniversalTime().Ticks}
+                    $owned = @{HostPath=(Join-Path $packageRoot 'Serve110.Host.dll');ProcessId=$server.Id;StartedUtcTicks=$server.StartTime.ToUniversalTime().Ticks}
                     Stop-ReleaseServer $packageRoot $owned
                 }
             } catch { Write-Warning $_.Exception.Message }

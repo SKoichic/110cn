@@ -31,7 +31,7 @@ internal static class LauncherServerControl
             var value = doc.RootElement;
             string host = Path.GetFullPath(value.GetProperty("HostPath").GetString()!);
             if (!host.StartsWith(server + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
-                || Path.GetFileName(host) != "Serve100.Host.dll" || !File.Exists(host)) return false;
+                || Path.GetFileName(host) != "Serve110.Host.dll" || !File.Exists(host)) return false;
             using var process = Process.GetProcessById(value.GetProperty("ProcessId").GetInt32());
             return !process.HasExited && process.StartTime.ToUniversalTime().Ticks == value.GetProperty("StartedUtcTicks").GetInt64();
         }

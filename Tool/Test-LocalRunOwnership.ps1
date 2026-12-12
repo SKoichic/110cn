@@ -16,7 +16,7 @@ foreach($name in @('Same-Path','Is-Server','Find-Servers','Assert-LocalGamePorts
 }
 $dotnet='C:\Program Files\dotnet\dotnet.exe'
 $next='E:\Synthetic project\Server'
-$hostFile=Join-Path $next 'artifacts/bin/Serve100.Host/release/Serve100.Host.dll'
+$hostFile=Join-Path $next 'artifacts/bin/Serve100.Host/release/Serve110.Host.dll'
 $readyFile='unused fixture receipt'
 $checks=0
 function Assert-Ownership([bool]$Actual,[bool]$Expected,[string]$Name){

@@ -56,7 +56,7 @@ Invoke-EntryGit @('commit','--quiet','-m','Synthetic input')
 $entryConfiguration = 'Release'
 foreach ($entryProject in @('Serve100.Tests','Serve100.Host')) {
     $entryOutput = Join-Path $entryFramework ('artifacts/bin/'+$entryProject+'/release')
-    $entryNames = @('Serve100.Host.dll','Serve100.Protocol.dll','Serve100.Game.dll','Serve100.Infrastructure.dll','Serve100.Host.deps.json','Serve100.Host.runtimeconfig.json',
+    $entryNames = @('Serve110.Host.dll','Serve100.Protocol.dll','Serve100.Game.dll','Serve100.Infrastructure.dll','Serve110.Host.deps.json','Serve110.Host.runtimeconfig.json',
         'MySqlConnector.dll','Fixtures/synthetic.json')
     if ($entryProject -eq 'Serve100.Tests') { $entryNames += @('Serve100.Tests.dll','Serve100.Tests.deps.json','Serve100.Tests.runtimeconfig.json') }
     foreach ($entryName in $entryNames) { Write-Entry (Join-Path $entryOutput $entryName) ('Synthetic artifact '+$entryProject+'/'+$entryName) }
@@ -87,7 +87,7 @@ Write-Entry (Join-Path $entryFramework 'src/sample.cs') "class Sample { }`n"
 Write-Entry (Join-Path $entryFramework 'src/ignored.cs') "class IgnoredInput { }`n"
 Assert-Entry ((Invoke-EntryIdentity 'Reuse' $entryExecution) -ne 0) 'Ignored compiler input must invalidate reuse.'
 [IO.File]::Delete((Join-Path $entryFramework 'src/ignored.cs'))
-foreach ($entryRelative in @('Serve100.Tests/release/Serve100.Tests.dll','Serve100.Host/release/Serve100.Host.dll',
+foreach ($entryRelative in @('Serve100.Tests/release/Serve100.Tests.dll','Serve100.Host/release/Serve110.Host.dll',
     'Serve100.Tests/release/Serve100.Tests.runtimeconfig.json','Serve100.Tests/release/Fixtures/synthetic.json',
     'Serve100.Host/release/MySqlConnector.dll')) {
     $entryArtifact = Join-Path $entryFramework ('artifacts/bin/'+$entryRelative)

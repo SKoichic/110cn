@@ -4,7 +4,7 @@ Git仓库自带服务端需要的频道脚本、sk.dat和解码配置，不提�
 
 ## 首次准备与启动
 
-全新本地库完成 prepare/initialize、写入正式 DatabaseId 后，可执行 `dotnet <Host路径>/Serve100.Host.dll --root <运行目录> --activate-release-database` 打开首次写入。该命令沿用空库激活校验，只接受身份匹配、正式初始化且仍无业务修改的本地模块库；已有玩家库继续使用迁移和恢复流程。
+全新本地库完成 prepare/initialize、写入正式 DatabaseId 后，可执行 `dotnet <Host路径>/Serve110.Host.dll --root <运行目录> --activate-release-database` 打开首次写入。该命令沿用空库激活校验，只接受身份匹配、正式初始化且仍无业务修改的本地模块库；已有玩家库继续使用迁移和恢复流程。
 
 1. 准备 Git、.NET 10 SDK。默认云服和多人入口需要已确认实例身份的 MySQL 8.4；仅本机单机游玩可改用 SQLite，不必安装 MySQL。Windows BAT 入口使用系统 PowerShell 5.1，首次编译需要 NuGet 依赖。启动前按下文填写数据库配置。
 2. 准备匹配的完整客户端，DNF.exe与Script.pvf在同一目录。一键启动选择客户端后，在服务端缺少PVF时自动准备非空文件的本地副本，不限制固定大小或SHA256。仅启动服务端时也可自行将Script.pvf放到 `Server/Data/Pvf/Script.pvf`，运行[CHECK_RESOURCES.bat](../Tool/Commands/CHECK_RESOURCES.bat)确认文件存在且非空。Git检出和Git源码ZIP均不包含该文件，本仓库不提供PVF下载链接。

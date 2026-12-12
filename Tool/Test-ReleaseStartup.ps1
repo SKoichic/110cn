@@ -87,7 +87,7 @@ function Read-ReleaseJson([string]$Path) {
     [IO.Directory]::CreateDirectory((Join-Path $testRoot 'ClientTools/Launcher'))|Out-Null
     [IO.Directory]::CreateDirectory((Join-Path $testRoot 'ClientTools/ResourceCompatibility'))|Out-Null
     [IO.File]::WriteAllText((Join-Path $testRoot 'ClientTools/Launcher/DNF100Launcher.exe'),'fixture')
-    [IO.File]::WriteAllText((Join-Path $testRoot 'Serve100.Host.dll'),'fixture')
+    [IO.File]::WriteAllText((Join-Path $testRoot 'Serve110.Host.dll'),'fixture')
     [IO.File]::WriteAllText((Join-Path $testRoot 'config/local.example.json'),'{}')
     $fixture=@'
 using System;
@@ -136,7 +136,7 @@ public static class ReleaseFixture {
         if(File.Exists(Path.Combine(root,"fail-server"))){Console.Error.WriteLine("SYNTHETIC_RELEASE_STARTUP_FAILURE");return 9;}
         string run="";for(int i=0;i<args.Length-1;i++)if(args[i]=="--run-id")run=args[i+1];
         using(var p=Process.GetCurrentProcess())using(var sha=SHA256.Create()) {
-            string host=Path.Combine(root,"Serve100.Host.dll");
+            string host=Path.Combine(root,"Serve110.Host.dll");
             var row=new {RunId=run,ProcessId=p.Id,StartedUtcTicks=p.StartTime.ToUniversalTime().Ticks,HostPath=host,
                 HostSha256=BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(host))).Replace("-",""),LocalEntry=true,LocalGmCommands=!File.Exists(Path.Combine(root,"gm-off")),NativePartyNotices=true,ChannelPort=7001,GamePort=10019};
             File.WriteAllText(Path.Combine(runtime,"next-ready.json"),new JavaScriptSerializer().Serialize(row));
@@ -150,15 +150,15 @@ public static class ReleaseFixture {
     }
 }
 '@
-    Add-Type -TypeDefinition $fixture -ReferencedAssemblies @('System.Core','System.Web.Extensions') -OutputAssembly (Join-Path $testRoot 'Serve100.Host.exe') -OutputType ConsoleApplication
-    Copy-Item -LiteralPath (Join-Path $testRoot 'Serve100.Host.exe') -Destination (Join-Path $client 'DNF.exe') -Force
-    Copy-Item -LiteralPath (Join-Path $testRoot 'Serve100.Host.exe') -Destination (Join-Path $testRoot 'ClientTools/ResourceCompatibility/DNF100ResourceLauncher.exe')
+    Add-Type -TypeDefinition $fixture -ReferencedAssemblies @('System.Core','System.Web.Extensions') -OutputAssembly (Join-Path $testRoot 'Serve110.Host.exe') -OutputType ConsoleApplication
+    Copy-Item -LiteralPath (Join-Path $testRoot 'Serve110.Host.exe') -Destination (Join-Path $client 'DNF.exe') -Force
+    Copy-Item -LiteralPath (Join-Path $testRoot 'Serve110.Host.exe') -Destination (Join-Path $testRoot 'ClientTools/ResourceCompatibility/DNF100ResourceLauncher.exe')
     $pluginRoot=Join-Path $testRoot 'Plugins/QuickTest100'
     $pluginRelease=Join-Path $pluginRoot 'releases/test'
     [IO.Directory]::CreateDirectory($pluginRelease)|Out-Null
     $pluginNames=@('DNF100QuickTest.dll','QuickTestLoader.exe','QuickTestLoader.dll','QuickTestLoader.deps.json','QuickTestLoader.runtimeconfig.json')
     foreach($name in $pluginNames){[IO.File]::WriteAllText((Join-Path $pluginRelease $name),'fixture')}
-    Copy-Item -LiteralPath (Join-Path $testRoot 'Serve100.Host.exe') -Destination (Join-Path $pluginRelease 'QuickTestLoader.exe') -Force
+    Copy-Item -LiteralPath (Join-Path $testRoot 'Serve110.Host.exe') -Destination (Join-Path $pluginRelease 'QuickTestLoader.exe') -Force
     $pluginManifest=@{Schema=1;Files=@($pluginNames|ForEach-Object{@{Name=$_;SHA256=(Get-FileHash -LiteralPath (Join-Path $pluginRelease $_)).Hash}})}
     Save-ReleaseJson (Join-Path $pluginRoot 'current.json') @{Schema=1;Release='test'}
     Save-ReleaseJson (Join-Path $pluginRelease 'manifest.json') $pluginManifest

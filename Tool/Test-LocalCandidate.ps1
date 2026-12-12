@@ -47,7 +47,7 @@ $ErrorActionPreference = 'Stop'
 $candidate = Split-Path -Parent $PSScriptRoot
 $main = $env:S9A1_CANDIDATE_FIXTURE_ROOT
 $scenario = $env:S9A1_CANDIDATE_FIXTURE_SCENARIO
-$output = Join-Path $candidate 'Server/artifacts/bin/Serve100.Host/release/Serve100.Host.dll'
+$output = Join-Path $candidate 'Server/artifacts/bin/Serve100.Host/release/Serve110.Host.dll'
 [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($output)) | Out-Null
 [IO.File]::WriteAllText($output, [IO.File]::ReadAllText((Join-Path $candidate 'Server/src/example.cs')))
 switch ($scenario) {
@@ -74,7 +74,7 @@ Write-Output ('Synthetic compilation: ' + $Mode)
     $env:S9A1_CANDIDATE_FIXTURE_ROOT = $fixture
     $initial = Get-LocalCandidateSourceState $fixture
     Invoke-Fixture 'SourceChange' $true
-    $hostFile = Join-Path $fixture 'Server/artifacts/bin/Serve100.Host/release/Serve100.Host.dll'
+    $hostFile = Join-Path $fixture 'Server/artifacts/bin/Serve100.Host/release/Serve110.Host.dll'
     $receiptFile = Join-Path $fixture 'Server/runtime/installed-source.json'
     $receipt = [IO.File]::ReadAllText($receiptFile) | ConvertFrom-Json
     Assert-Fixture ([IO.File]::ReadAllText($hostFile) -ceq 'initial source') 'Installed artifacts did not use the frozen snapshot'

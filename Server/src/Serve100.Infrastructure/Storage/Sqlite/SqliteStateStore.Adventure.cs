@@ -105,6 +105,31 @@ public partial class SqliteStateStore : ILocalAdventureStore
         }
     }
 
+    public async ValueTask<IPreparedLocalEntryWrite> PrepareAradDailyAsync(LocalAccountSnapshot account,LocalAradDailyCommand command,
+        LocalAradDailyPlan plan,CancellationToken token)
+    {
+        // 与 MySQL 同口径：用同一份命令重算计划，只落库冒险团状态（阿拉德每日不动物品）。
+        SqliteConnection? db=null;SqliteTransaction? transaction=null;
+        try
+        {
+            db=await OpenLocal(token);transaction=db.BeginTransaction();
+            var actual=await ReadLocalSnapshot(db,transaction,token);
+            Fence(actual,account);
+            if(actual.Selected?.Revision!=account.Selected?.Revision||LocalAradDailyRules.Plan(actual,command) is not {} confirmed
+                ||!confirmed.State.Same(plan.State)||confirmed.Award!=plan.Award)
+                throw new LocalEntryLeaseException();
+            await SaveAdventureAsync(db,transaction,confirmed.State,token);
+            token.ThrowIfCancellationRequested();
+            return new LocalWrite(db,transaction,account with {Adventure=confirmed.State});
+        }
+        catch(Exception ex)
+        {
+            try{transaction?.Dispose();}finally{db?.Dispose();}
+            if(ex is SqliteException sqlite)throw new LocalEntryPersistenceException("Prepare",sqlite);
+            throw;
+        }
+    }
+
     private static async Task<LocalAdventureState> ReadSavedAdventureAsync(SqliteConnection db,SqliteTransaction transaction,CancellationToken token)
     {
         using var exists=db.CreateCommand();

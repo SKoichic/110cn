@@ -7,7 +7,7 @@ namespace Serve100.Host;
 public static class LocalTutorialModule
 {
     public static IEnumerable<KeyValuePair<RouteKey,IFrameHandler>> Routes(IEnumerable<KeyValuePair<RouteKey,IFrameHandler>> routes,LocalQuestsModule? quests=null)
-        =>routes.Select(route=>route.Key is {Transport:TransportKind.Game,Direction:PacketDirection.ClientToServer,Class:1,Opcode:39}
+        =>routes.Select(route=>route.Key is {Transport:TransportKind.Game,Direction:PacketDirection.ClientToServer,Class:1,Opcode:39 or 143}
             ?new KeyValuePair<RouteKey,IFrameHandler>(route.Key,new Handler(route.Value,quests)):route);
     public static async ValueTask ProjectCompletionAsync(LocalTutorialOutcome outcome,RouteContext context,ushort sequence,CancellationToken token)
     {
@@ -39,6 +39,10 @@ public static class LocalTutorialModule
                 }
                 return result;
             }
+            // 客户端用 C143 结束开场（例如从教程副本返回城镇后）时，同样要接上被推迟的开场任务，
+            // 否则开场任务链不会开始，客户端会一直没有可接任务。
+            if(result.Outcome is "LocalTutorialCompleted"&&quests is not null)
+                await quests.AcceptDeferredOpeningQuestAsync(context,token);
             return result;
         }
     }

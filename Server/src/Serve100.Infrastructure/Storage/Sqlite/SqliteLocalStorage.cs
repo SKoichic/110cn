@@ -292,9 +292,7 @@ public sealed class SqliteLocalStorage(string path,ILocalAssetCarryPolicy? carry
     public ValueTask<IPreparedLocalAssetsWrite> PrepareAdventurePurchaseAsync(LocalAccountSnapshot expected,
         LocalAssetsSnapshot before, LocalAdventurePurchasePlan plan, LocalAdventurePurchaseRules rules, CancellationToken token)
         => throw Unavailable("冒险团购买");
-    public ValueTask<IPreparedLocalEntryWrite> PrepareAradDailyAsync(LocalAccountSnapshot account,
-        LocalAradDailyCommand command, LocalAradDailyPlan plan, CancellationToken token)
-        => throw Unavailable("阿拉德每日");
+
     public ValueTask<IPreparedLocalAssetsWrite> PrepareMedalGemEquipAsync(LocalAccountSnapshot expected,
         LocalAssetsSnapshot before, LocalMedalGemEquipPlan plan, CancellationToken token)
         => throw Unavailable("勋章宝石");

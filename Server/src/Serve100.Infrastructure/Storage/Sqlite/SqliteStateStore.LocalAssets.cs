@@ -256,7 +256,7 @@ public sealed partial class SqliteStateStore : ILocalAssetsStore, ILocalAradStor
         LocalAvatarDrillPlan? drill=null,LocalAvatarConversionPlan? conversion=null,LocalAvatarDisassemblyPlan? avatarDisassembly=null,LocalEmblemCompoundPlan? emblemCompound=null,LocalAuraSkinPlan? auraSkin=null,
         LocalQualityBoxPlan? qualityBox=null,LocalContainerCouponPlan? containerCoupon=null,LocalCargoStageGiftPlan? cargoStageGift=null,LocalSeriaExchangeProof? seriaPurchase=null,ILocalCommerceCatalog? seriaCatalog=null,LocalNpcTradeProof? npcPurchase=null,ILocalCommerceCatalog? npcCatalog=null,LocalAvatarCloneMovePlan? cloneMove=null,LocalAccountCargoGoldCommand? accountCargoGold=null,
         LocalEmblemPlan? emblem=null,LocalEquipmentEmblemPlan? equipmentEmblem=null,LocalEquipmentSocketPlan? equipmentSocket=null,
-        LocalEmblemUpgradePlan? emblemUpgrade=null,LocalContractGrantProof? contractGrant=null,LocalTutorialCompletionPlan? tutorial=null,
+        LocalEmblemUpgradePlan? emblemUpgrade=null,LocalContractGrantProof? contractGrant=null,LocalTutorialCompletionPlan? tutorial=null,LocalAradMutation? arad=null,
         LocalPetEvolutionPlan? petEvolution=null,LocalChannelTownScene? townScene=null,LocalDamageFontPlan? damageFont=null,
         LocalBattlePassExperienceItemPlan? battlePassExperienceItem=null,bool allowPetArtifactDisassembly=false)
     {
@@ -272,6 +272,7 @@ public sealed partial class SqliteStateStore : ILocalAssetsStore, ILocalAradStor
         if(tutorial is not null)LocalTutorialRules.Validate(expected,before,tutorial);
         else if(nextCharacter.Gameplay.Tutorial!=expected.Selected!.Gameplay.Tutorial)
             throw new InvalidDataException("Tutorial progress requires its dedicated durable proof");
+        arad?.Validate(expected,before);
         if(cloneMove is not null)
         {
             LocalAvatarCloneMoveRules.ValidatePlan(expected,before,cloneMove);
@@ -384,6 +385,7 @@ public sealed partial class SqliteStateStore : ILocalAssetsStore, ILocalAradStor
         bool unchanged=LocalItemRules.SameAssets(before,next) && nextCharacter.Level==expected.Selected!.Level && nextCharacter.State==expected.Selected.State
             && nextCharacter.Stats.Values.OrderBy(p=>p.Key).SequenceEqual(expected.Selected.Stats.Values.OrderBy(p=>p.Key))
             && LocalItemRules.SameProfile(nextCharacter.Gameplay,expected.Selected.Gameplay) && playerMail is null
+            && (arad is null||expected.Adventure.Same(arad.Adventure))
             && LocalTownRules.Point(nextCharacter)==LocalTownRules.Point(expected.Selected)&&progressProof is null;
         SqliteConnection? db=null;SqliteTransaction? transaction=null;
         try
@@ -396,6 +398,7 @@ public sealed partial class SqliteStateStore : ILocalAssetsStore, ILocalAradStor
             if(tutorial is not null)LocalTutorialRules.Validate(current,actual,tutorial);
             else if(nextCharacter.Gameplay.Tutorial!=current.Selected!.Gameplay.Tutorial)
                 throw new InvalidDataException("Tutorial progress changed during preparation");
+            arad?.Validate(current,actual);
             if(cloneMove is not null)LocalAvatarCloneMoveRules.ValidatePlan(current,actual,cloneMove);
             if(damageFont is not null)LocalDamageFontRules.ValidatePlan(current,actual,damageFont);
             if(crystalSelection is not null)LocalCrystalContractRules.ValidatePlan(current,actual,crystalSelection);
@@ -500,6 +503,7 @@ public sealed partial class SqliteStateStore : ILocalAssetsStore, ILocalAradStor
                 .Select(p=>new KeyValuePair<string,LocalRewardReceipt>(p.Key,p.Value with
                 {SpecialGrants=LocalSpecialReceiptRules.Materialize(p.Value.SpecialGrants,nextCharacter.Gameplay,character.Gameplay)})))};
             var proposed=LocalAssetsRules.ProposedGameplayAccount(expected,before,character,materialized);
+            if(arad is not null)proposed=proposed with {Adventure=arad.Adventure};
             LocalCharacter? mailRecipient=null;
             if(playerMail is not null)
             {
@@ -515,10 +519,19 @@ public sealed partial class SqliteStateStore : ILocalAssetsStore, ILocalAradStor
                 || reserved.Any(x=>LocalItemRules.All(materialized).Any(y=>y.InstanceId==x.InstanceId)))
                 throw new InvalidDataException("Reserved assets duplicate an inventory identity");
             SaveReceiptJson(db,transaction,character.Id,materialized.Receipts,receiptBefore,token);
+            if(arad is not null)await SaveAdventureAsync(db,transaction,arad.Adventure,token);
             using(var update=db.CreateCommand())
             {
-                string positionColumns=communicator is null&&teleport is null?"":",town=$town,area=$area,x=$x,y=$y,direction=$direction";
-                if(teleport is not null)positionColumns+=",return_town=$returnTown,return_area=$returnArea,return_x=$returnX,return_y=$returnY,return_direction=$returnDirection";
+                // 计划里改到的字段必须一起落库，否则写入后的自检会把这次提交判成
+                // “Stored gameplay facts differ” 并拒绝（副本战斗朝向、开场教程落点都踩过）。
+                var prior=expected.Selected!;
+                bool writesPosition=communicator is not null||teleport is not null||tutorial is not null
+                    ||character.Town!=prior.Town||character.Area!=prior.Area||character.X!=prior.X
+                    ||character.Y!=prior.Y||character.Direction!=prior.Direction;
+                bool writesReturnPoint=teleport is not null||tutorial is not null
+                    ||character.RoomReturnPoint!=prior.RoomReturnPoint;
+                string positionColumns=writesPosition?",town=$town,area=$area,x=$x,y=$y,direction=$direction":"";
+                if(writesReturnPoint)positionColumns+=",return_town=$returnTown,return_area=$returnArea,return_x=$returnX,return_y=$returnY,return_direction=$returnDirection";
                 update.Transaction=transaction;update.CommandText=$"""
                     UPDATE local_entry_characters SET revision=$nextRevision,level=$level,stats_json=$stats,gameplay_json=$gameplay,
                         gold=$gold,coin=$coin,personal_capacity_100=$capacity,state=$state,bag_expansion=$bagExpansion{positionColumns}
@@ -529,12 +542,12 @@ public sealed partial class SqliteStateStore : ILocalAssetsStore, ILocalAradStor
                 update.Parameters.AddWithValue("$id",character.Id);update.Parameters.AddWithValue("$revision",before.Revision);
                 update.Parameters.AddWithValue("$nextRevision",revision);update.Parameters.AddWithValue("$level",character.Level);
                 update.Parameters.AddWithValue("$state",character.State);
-                if(communicator is not null||teleport is not null)
+                if(writesPosition)
                 {
                     update.Parameters.AddWithValue("$town",character.Town);update.Parameters.AddWithValue("$area",character.Area);
                     update.Parameters.AddWithValue("$x",character.X);update.Parameters.AddWithValue("$y",character.Y);update.Parameters.AddWithValue("$direction",character.Direction);
                 }
-                if(teleport is not null)
+                if(writesReturnPoint)
                 {
                     update.Parameters.AddWithValue("$returnTown",character.RoomReturnPoint is {} r1?(object)r1.Town:DBNull.Value);
                     update.Parameters.AddWithValue("$returnArea",character.RoomReturnPoint is {} r2?(object)r2.Area:DBNull.Value);

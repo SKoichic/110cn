@@ -5,7 +5,7 @@ namespace Serve100.Infrastructure.Storage;
 public sealed partial class SqliteStateStore
 {
     public ValueTask<IPreparedLocalAssetsWrite> PrepareAradAsync(LocalAccountSnapshot account,LocalAssetsSnapshot before,LocalAradMutation plan,CancellationToken token)
-        =>throw new NotSupportedException("SQLite standalone storage does not yet persist Arad economy mutations");
+        =>PrepareGameplayChangeCore(account,before,plan.Character,plan.Assets,null,token,arad:plan);
     public ValueTask<IPreparedLocalAssetsWrite> PrepareMileageItemAsync(LocalAccountSnapshot account,LocalAssetsSnapshot before,
         LocalMileageItemPlan plan,CancellationToken token)
         =>throw new NotSupportedException("SQLite standalone storage does not yet persist mileage item use");

@@ -157,6 +157,25 @@ AdventureEconomyReady Offers=36 MaximumLevel=50 ClientUI=NOT_OBSERVED
 
 因此 `C1800` 不再因为 `AdventureEconomy==null` 回错误码 3；冒险团购买、每日 Arad 与经济收益也随之可用。这条目录源自 100 级资源，若游戏内商品/价格与 110 版本不符，可把门禁改回去立即恢复原状。
 
+### 第六轮：教程卡房间与全局断线
+
+现象：新角色能进开场教程但走不到第二个房间；返回城镇、切换角色、重新登录选旧角色全部提示网络连接中断。日志给两处根因。
+
+**全局断线的直接原因：C1800。** 上一轮把冒险团经济目录放开后，`C1800` 不再停在 `Fail(3)`，而是真的走到写入；SQLite 的 `PrepareAradAsync` 还是 `throw new NotSupportedException`，异常穿透到 TcpServer，每次进城都关连接。修复：按 MySQL 的做法走同一条 gameplay 提交——核心新增 `LocalAradMutation` 参数（前后各校验一次，`proposed.Adventure` 取计划值，`SaveAdventureAsync` 在事务内落库），`PrepareAradAsync` 委托核心。
+
+**教程与战斗被拒：位置字段没有落库。** `SqliteStateStore` 的角色 UPDATE 只在 `communicator`/`teleport` 分支写 `town/area/x/y/direction`，其余计划只写 `state`。于是：
+
+- 开场教程完成要按教程定义把角色落到返回点并清空 `RoomReturnPoint` → 写后自检读到旧坐标，抛 `Stored gameplay facts differ from the authorized complete mutation`，`C143` 被拒。
+- 副本战斗会改变角色朝向 → 同样对不上，`C39` 被拒，所以走不到第二个房间。
+
+修复：只要计划真的改了 `town/area/x/y/direction` 就写位置列，改了 `RoomReturnPoint` 就写返回点列；`communicator`/`teleport`/`tutorial` 保持原有必须写入的行为。注释写明了这个不变量：**计划改到的字段必须一起落库，否则写后自检会拒绝整次提交**。
+
+### 第六轮验证
+
+- Server Release 构建 0 警告 0 错误。
+- `TEST.bat --group dungeon,assets,entry,storage`：248/249，唯一失败仍是既有的 `LocalDungeonSelectionReturnTests::…rollback…`（基线同错）。
+- 部署并重启：`FoundationReady`，`192.168.0.167:28001` 与 `28019` 监听，`AdventureEconomyReady Offers=36 MaximumLevel=50`。
+
 ### 第四轮验证
 
 - Server Release 构建 0 警告 0 错误。

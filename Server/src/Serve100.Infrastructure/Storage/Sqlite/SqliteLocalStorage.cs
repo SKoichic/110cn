@@ -186,43 +186,43 @@ public sealed class SqliteLocalStorage(string path,ILocalAssetCarryPolicy? carry
     public Task<Client110AdventureCollectionState> ReadAdventureCollectionAsync(LocalAccountSnapshot expected, CancellationToken token)
         => Task.FromResult(Client110AdventureCollectionState.Empty);
     public ValueTask<IPreparedCommandEffect> PrepareAdventureCollectionRegisterAsync(LocalAccountSnapshot expected, Client110AdventureCollectionRegisterCommand request, CancellationToken token)
-        => throw Unavailable("冒险图鉴");
+        => throw new LocalAdventureCollectionRefusal(3, "单机存档暂不支持冒险图鉴");
     public Task<Client110MonsterCollectionState> ReadMonsterCollectionAsync(LocalAccountSnapshot expected, CancellationToken token)
         => Task.FromResult(Client110MonsterCollectionState.Empty);
     public ValueTask<IPreparedCommandEffect> PrepareMonsterCollectionConvertAsync(LocalAccountSnapshot expected, Client110MonsterCollectionConvertCommand request, CancellationToken token)
-        => throw Unavailable("怪物图鉴");
+        => throw new LocalMonsterCollectionRefusal(3, "单机存档暂不支持怪物图鉴");
     public ValueTask<IPreparedCommandEffect> PrepareMonsterCollectionUpgradeAsync(LocalAccountSnapshot expected, Client110MonsterCollectionUpgradeCommand request, CancellationToken token)
-        => throw Unavailable("怪物图鉴");
+        => throw new LocalMonsterCollectionRefusal(3, "单机存档暂不支持怪物图鉴");
     public ValueTask<IPreparedCommandEffect> PrepareMonsterCollectionGroupRewardAsync(LocalAccountSnapshot expected, Client110MonsterCollectionGroupRewardCommand request, CancellationToken token)
-        => throw Unavailable("怪物图鉴");
+        => throw new LocalMonsterCollectionRefusal(3, "单机存档暂不支持怪物图鉴");
     public ValueTask<IPreparedCommandEffect> PrepareMonsterPieceUseItemAsync(LocalAccountSnapshot expected, Client110MonsterPieceUseItemCommand request, CancellationToken token)
-        => throw Unavailable("怪物碎片");
+        => throw new LocalMonsterCollectionRefusal(3, "单机存档暂不支持怪物碎片");
     public ValueTask<IPreparedCommandEffect> PrepareMonsterPieceGrantAsync(LocalAccountSnapshot expected, Client110MonsterPieceGrantCommand request, CancellationToken token)
-        => throw Unavailable("怪物碎片");
+        => throw new LocalMonsterCollectionRefusal(3, "单机存档暂不支持怪物碎片");
     public Task<Client110ItemDictionaryBookmarkState> ReadItemDictionaryBookmarksAsync(LocalAccountSnapshot expected, CancellationToken token)
         => Task.FromResult(Client110ItemDictionaryBookmarkState.Empty);
     public Task<Client110ItemDictionaryBookmarkState> UpdateItemDictionaryBookmarksAsync(LocalAccountSnapshot expected, byte operation, short category, uint itemId, CancellationToken token)
-        => throw Unavailable("道具词典收藏");
+        => throw new LocalEntryPersistenceException("Client110ItemDictionaryBookmark", new InvalidDataException("单机存档暂不支持道具词典收藏"));
     public Task<Client110SkinStorageSnapshot> ReadSkinStorageAsync(LocalAccountSnapshot expected, CancellationToken token)
         => Task.FromResult(Client110SkinStorageSnapshot.Empty(expected.Selected?.Id ?? 0));
     public ValueTask<IPreparedCommandEffect> PrepareVoucherUseAsync(LocalAccountSnapshot expected, Client110SkinVoucherUseCommand command, LocalChannelTownScene? townScene, CancellationToken token)
-        => throw Unavailable("装扮栏");
+        => throw new Client110SkinStorageRefusal(3, "单机存档暂不支持装扮栏");
     public ValueTask<IPreparedCommandEffect> PrepareSelectAsync(LocalAccountSnapshot expected, Client110SkinSelectCommand command, CancellationToken token)
-        => throw Unavailable("装扮栏");
+        => throw new Client110SkinStorageRefusal(3, "单机存档暂不支持装扮栏");
     public ValueTask<IPreparedCommandEffect> PrepareMakeWeaponSkinAsync(LocalAccountSnapshot expected, Client110MakeWeaponSkinCommand command, CancellationToken token)
-        => throw Unavailable("装扮栏");
+        => throw new Client110SkinStorageRefusal(3, "单机存档暂不支持装扮栏");
     public ValueTask<IPreparedCommandEffect> PrepareEmoticonShortcutSaveAsync(LocalAccountSnapshot expected, Client110EmoticonShortcutSaveCommand command, CancellationToken token)
-        => throw Unavailable("装扮栏");
+        => throw new Client110SkinStorageRefusal(3, "单机存档暂不支持装扮栏");
     public ValueTask<IPreparedCommandEffect> PrepareChangeEmotionAsync(LocalAccountSnapshot expected, Client110ChangeEmotionCommand command, CancellationToken token)
-        => throw Unavailable("装扮栏");
+        => throw new Client110SkinStorageRefusal(3, "单机存档暂不支持装扮栏");
     public Task<(LocalAradGabrielState State, DateTimeOffset Now)> ReadAradGabrielAsync(LocalAccountSnapshot expected, CancellationToken token)
         => Task.FromResult((new LocalAradGabrielState(), DateTimeOffset.UtcNow));
     public ValueTask<IPreparedCommandEffect> PrepareAradGabrielTriggerAsync(LocalAccountSnapshot expected, bool forceOpen, CancellationToken token)
-        => throw Unavailable("加百利");
+        => throw new LocalAradRefusal(3);
     public ValueTask<IPreparedCommandEffect> PrepareAradGabrielBuyAsync(LocalAccountSnapshot expected, uint itemId, CancellationToken token)
-        => throw Unavailable("加百利");
+        => throw new LocalAradRefusal(3);
     public ValueTask<IPreparedCommandEffect> PrepareAradGabrielCloseAsync(LocalAccountSnapshot expected, CancellationToken token)
-        => throw Unavailable("加百利");
+        => throw new LocalAradRefusal(3);
     public Task<Client110CardLotteryState?> ReadClient110CardLotteryAsync(LocalAccountSnapshot account, CancellationToken token)
         => Task.FromResult<Client110CardLotteryState?>(null);
     public ValueTask<IPreparedLocalAssetsWrite> PrepareClient110CardLotteryAsync(LocalAccountSnapshot expected, LocalAssetsSnapshot before, Client110CardLotteryPlan plan, CancellationToken token)

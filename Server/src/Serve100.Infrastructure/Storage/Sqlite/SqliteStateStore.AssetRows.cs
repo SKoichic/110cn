@@ -4,7 +4,7 @@ using Serve100.Game;
 
 namespace Serve100.Infrastructure.Storage;
 
-public sealed partial class SqliteStateStore
+public partial class SqliteStateStore
 {
     private static async Task SaveAssetRows(SqliteConnection db,SqliteTransaction tx,LocalAssetsSnapshot before,
         LocalAssetsSnapshot next,CancellationToken token)

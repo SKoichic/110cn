@@ -3,7 +3,7 @@ using Serve100.Game;
 
 namespace Serve100.Infrastructure.Storage;
 
-public sealed partial class SqliteStateStore
+public partial class SqliteStateStore
 {
     public async ValueTask<IPreparedLocalAssetsWrite> PrepareSkillMasterExpiryAsync(LocalAccountSnapshot expected,LocalAssetsSnapshot before,
         LocalCharacter character,LocalSkillMasterExpiry expiry,ILocalSkillCatalog skills,CancellationToken token)

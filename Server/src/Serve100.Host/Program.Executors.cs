@@ -18,25 +18,16 @@ public static partial class Program
         // Raid event planners capture writes for the shared transaction. They never handle personal account commands.
         if(planningAssets is not null)return executor;
         var assets=services.GetRequiredService<ILocalAssetsStore>();
-        // MySQL 下 assets 一个对象实现全部契约；单机 SQLite 把扩展契约放在另一个 owner 上，
-        // 因此先问 DI，取不到再退回 assets 的对象判定，两种存储走同一套接线。
-        T? Store<T>() where T:class=>services.GetService<T>()??assets as T;
-        if(Store<ILocalCharacterRenameStore>() is {} rename)
-            executor=new LocalCharacterRenameExecutor(assets,services.GetRequiredService<ILocalEntryStore>(),
-                rename,services.GetRequiredService<LocalPvfCharacterRenameCatalog>(),executor,
-                services.GetRequiredService<ILocalTownRoutes>());
-        if(Store<ILocalMileageStore>() is {} mileage)
-            executor=new LocalMileageItemExecutor(assets,mileage,services.GetRequiredService<LocalMileageResources>(),services.GetRequiredService<ILocalTownRoutes>(),executor);
-        if(Store<ILocalDamageFontStore>() is {} damageFonts)
-            executor=new LocalDamageFontExecutor(assets,damageFonts,services.GetRequiredService<LocalDamageFontCatalog>(),services.GetRequiredService<ILocalTownRoutes>(),executor);
-        if(Store<ILocalAuraEmblemMoveStore>() is {} auraEmblem)
-            executor=new LocalAuraEmblemMoveExecutor(assets,auraEmblem,services.GetRequiredService<LocalAuraEmblemMoveCatalog>(),services.GetRequiredService<ILocalTownRoutes>(),executor);
-        if(Store<ILocalEpicDesignStore>() is {} epicDesign)
-            executor=new LocalEpicDesignExecutor(assets,epicDesign,services.GetRequiredService<LocalEpicDesignCatalog>(),executor);
+        executor=new LocalCharacterRenameExecutor(assets,services.GetRequiredService<ILocalEntryStore>(),
+            (ILocalCharacterRenameStore)assets,services.GetRequiredService<LocalPvfCharacterRenameCatalog>(),executor,
+            services.GetRequiredService<ILocalTownRoutes>());
+        executor=new LocalMileageItemExecutor(assets,(ILocalMileageStore)assets,services.GetRequiredService<LocalMileageResources>(),services.GetRequiredService<ILocalTownRoutes>(),executor);
+        executor=new LocalDamageFontExecutor(assets,(ILocalDamageFontStore)assets,services.GetRequiredService<LocalDamageFontCatalog>(),services.GetRequiredService<ILocalTownRoutes>(),executor);
+        executor=new LocalAuraEmblemMoveExecutor(assets,(ILocalAuraEmblemMoveStore)assets,services.GetRequiredService<LocalAuraEmblemMoveCatalog>(),services.GetRequiredService<ILocalTownRoutes>(),executor);
+        executor=new LocalEpicDesignExecutor(assets,(ILocalEpicDesignStore)assets,services.GetRequiredService<LocalEpicDesignCatalog>(),executor);
         if(services.GetService<ServerOptions>() is { Client110BridgeEnabled: true })
             executor=new LocalClient110RecipeEnchantExecutor(assets,executor);
-        if(Store<ILocalBackgroundStore>() is {} backgrounds)
-            executor=new LocalBackgroundExecutor((ILocalEntryStore)assets,assets,backgrounds,services.GetRequiredService<LocalBackgroundResources>(),services.GetRequiredService<ILocalTownRoutes>(),executor);
+        executor=new LocalBackgroundExecutor((ILocalEntryStore)assets,assets,(ILocalBackgroundStore)assets,services.GetRequiredService<LocalBackgroundResources>(),services.GetRequiredService<ILocalTownRoutes>(),executor);
         return executor;
     }
 
@@ -44,8 +35,6 @@ public static partial class Program
     {
         var assets=planningAssets??services.GetRequiredService<ILocalAssetsStore>();
         var guildStore=planningGuild??services.GetRequiredService<ILocalGuildDungeonStore>();
-        // 与 AccountItemExecutors 相同的接线口径：先问 DI，取不到再退回 assets 的对象判定。
-        T? Store<T>() where T:class=>services.GetService<T>()??assets as T;
         var quests=services.GetRequiredService<ILocalQuestCatalog>();
         var progression=services.GetRequiredService<ILocalProgressionCatalog>();
         ICommandExecutor executor=new LocalEntryExecutor(services.GetRequiredService<ILocalEntryStore>(),services.GetRequiredService<ILocalCharacterTemplates>(),services.GetRequiredService<ILocalTownRoutes>(),quests,services.GetRequiredService<ILocalOculusCatalog>(),raidLobbies?services.GetRequiredService<ILocalRaidLobbyCatalog>():null,progression);
@@ -134,7 +123,7 @@ public static partial class Program
         executor=new LocalEmblemCompoundExecutor(assets,services.GetRequiredService<LocalEmblemCompoundCatalog>(),executor);
         executor=new LocalEquipmentEmblemExecutor(assets,services.GetRequiredService<LocalEmblemSocketCatalog>(),executor);
         executor=new LocalEquipmentSocketExecutor(assets,services.GetRequiredService<LocalEmblemSocketCatalog>(),executor);
-        if(Store<ILocalMedalGemStore>() is {} medalGemStore)executor=new LocalMedalGemExecutor(assets,medalGemStore,executor);
+        if(assets is ILocalMedalGemStore medalGemStore)executor=new LocalMedalGemExecutor(assets,medalGemStore,executor);
         executor=new LocalEmblemUpgradeExecutor(assets,services.GetRequiredService<LocalEmblemUpgradeCatalog>(),executor);
         executor=new LocalCardUpgradeExecutor(assets,services.GetRequiredService<LocalCardUpgradeCatalog>(),executor);
         executor=new LocalUniqueAvatarExecutor(assets,services.GetRequiredService<LocalUniqueAvatarCatalog>(),executor);
@@ -175,17 +164,17 @@ public static partial class Program
         executor=AccountItemExecutors(services,planningAssets,executor);
         executor=new LocalFatigueItemExecutor(assets,services.GetRequiredService<LocalPvfItemTemplates>(),
             services.GetRequiredService<ILocalTownRoutes>(),executor);
-        if(Store<ILocalAradStore>() is {} arad)
+        if(assets is ILocalAradStore arad)
         {
             executor=new LocalAradRuntimeExecutor(arad,assets,services.GetRequiredService<ILocalAradRosterProvider>(),
                 services.GetRequiredService<LocalAradRuntimeCatalog>(),services.GetRequiredService<LocalAradEconomyCatalog>(),
                 services.GetRequiredService<LocalAradConquestCatalog>(),executor);
             executor=new LocalAradPresetExecutor(arad,executor);
         }
-        if(Store<ILocalAdventurePurchaseStore>() is {} adventurePurchases)
+        if(assets is ILocalAdventurePurchaseStore adventurePurchases)
             executor=new LocalAdventurePurchaseExecutor(assets,adventurePurchases,new(services.GetRequiredService<LocalPvfItemTemplates>(),
                 progression,services.GetRequiredService<ILocalSkillCatalog>()),executor);
-        if(Store<ILocalClient110AccountFlagStore>() is {} accountFlags)
+        if(assets is ILocalClient110AccountFlagStore accountFlags)
             executor=new LocalClient110AccountFlagExecutor(assets,accountFlags,
                 services.GetService<Client110AccountFlagCatalog>()??Client110AccountFlagCatalog.Default,executor);
         if(planningAssets==null)executor=new LocalAradConquestExecutor(services.GetRequiredService<LocalAradConquestService>(),executor);
@@ -266,32 +255,32 @@ public static partial class Program
         executor=new LocalGuildServicesExecutor(services.GetRequiredService<ILocalGuildServicesStore>(),executor);
         executor=new LocalGuildGrowthExecutor(services.GetRequiredService<ILocalGuildGrowthStore>(),assets,services.GetRequiredService<ILocalGuildGrowthCatalog>(),executor);
         executor=new LocalGuildExecutor(services.GetRequiredService<ILocalGuildPanelStore>(),assets,services.GetRequiredService<ILocalGuildCatalog>(),executor);
-        if (planningAssets is null && Store<IClient110AchievementStore>() is {} achievements
+        if (planningAssets is null && assets is IClient110AchievementStore achievements
             && services.GetService<Client110AchievementSupport>()?.Catalog is not null)
             executor = new Client110AchievementExecutor(achievements, executor);
-        if (planningAssets is null && Store<IClient110AdventureCollectionStore>() is {} advCollectionStore
+        if (planningAssets is null && assets is IClient110AdventureCollectionStore advCollectionStore
             && services.GetService<Client110AdventureCollectionSupport>()?.Catalog is not null)
             executor = new Client110AdventureCollectionExecutor(advCollectionStore, executor);
-        if (planningAssets is null && Store<IClient110MonsterCollectionStore>() is {} monsterCollectionStore
+        if (planningAssets is null && assets is IClient110MonsterCollectionStore monsterCollectionStore
             && services.GetService<Client110MonsterCollectionSupport>()?.Catalog is not null)
             executor = new Client110MonsterCollectionExecutor(monsterCollectionStore, executor);
-        if (planningAssets is null && Store<IClient110ItemDictionaryBookmarkStore>() is {} bookmarkStore)
+        if (planningAssets is null && assets is IClient110ItemDictionaryBookmarkStore bookmarkStore)
             executor = new Client110ItemDictionaryBookmarkExecutor(bookmarkStore, executor);
-        if (planningAssets is null && Store<IClient110SkinStorageStore>() is {} skinStorageStore)
+        if (planningAssets is null && assets is IClient110SkinStorageStore skinStorageStore)
             executor = new Client110SkinStorageExecutor(skinStorageStore, executor);
-        if (planningAssets is null && Store<ILocalAradGabrielStore>() is {} aradGabrielStore
+        if (planningAssets is null && assets is ILocalAradGabrielStore aradGabrielStore
             && services.GetService<LocalAradGabrielSupport>()?.Catalog is { Enabled: true })
             executor = new LocalAradGabrielExecutor(aradGabrielStore, executor);
-        if (planningAssets is null && Store<IClient110ReturnStore>() is {} returnStore
+        if (planningAssets is null && assets is IClient110ReturnStore returnStore
             && services.GetService<Client110ReturnSupport>()?.Catalog is { } returnCatalog)
             executor = new Client110ReturnExecutor(assets, returnStore, returnCatalog, executor);
-        if (planningAssets is null && Store<IClient110MainMissionStore>() is {} mainMissionStore
+        if (planningAssets is null && assets is IClient110MainMissionStore mainMissionStore
             && services.GetService<Client110MainMissionSupport>()?.Catalog is { } mainMission)
             executor = new Client110MainMissionExecutor(assets, mainMissionStore, mainMission, executor);
-        if (planningAssets is null && Store<IClient110CardLotteryStore>() is {} cardLotteryStore
+        if (planningAssets is null && assets is IClient110CardLotteryStore cardLotteryStore
             && services.GetService<Client110CardLotterySupport>()?.Catalog is { } cardLottery)
             executor = new Client110CardLotteryExecutor(assets, cardLotteryStore, cardLottery, executor);
-        if (planningAssets is null && Store<IClient110AttendanceEventsStore>() is {} attendanceEventsStore)
+        if (planningAssets is null && assets is IClient110AttendanceEventsStore attendanceEventsStore)
         {
             var attendanceCatalog = services.GetService<Client110AttendanceEventsSupport>()?.Catalog
                 ?? Client110AttendanceEventCatalogData.Empty;
@@ -305,7 +294,7 @@ public static partial class Program
                 executor,
                 accountCargo: commerceConcrete is null ? null : () => commerceConcrete.AccountCargo);
         }
-        if (planningAssets is null && Store<IClient110GrowthSupportStore>() is {} growthSupportStore)
+        if (planningAssets is null && assets is IClient110GrowthSupportStore growthSupportStore)
         {
             var growthSupportCatalog = services.GetService<Client110GrowthSupportSupport>()?.Catalog
                 ?? Client110GrowthSupportCatalogData.Empty;
@@ -316,7 +305,7 @@ public static partial class Program
                 services.GetService<ILocalItemTemplates>(),
                 executor);
         }
-        if (planningAssets is null && Store<IClient110NightmareCloisterStore>() is {} nightmareCloisterStore)
+        if (planningAssets is null && assets is IClient110NightmareCloisterStore nightmareCloisterStore)
         {
             var nightmareCatalog = services.GetService<Client110NightmareCloisterSupport>()?.Catalog
                 ?? Client110NightmareCloisterCatalogData.Empty;
@@ -327,7 +316,7 @@ public static partial class Program
                 services.GetService<ILocalItemTemplates>(),
                 executor);
         }
-        if (planningAssets is null && Store<IClient110ChnWeeklyMissionStore>() is {} chnWeeklyMissionStore)
+        if (planningAssets is null && assets is IClient110ChnWeeklyMissionStore chnWeeklyMissionStore)
         {
             var chnWeeklyCatalog = services.GetService<Client110ChnWeeklyMissionSupport>()?.Catalog
                 ?? Client110ChnWeeklyMissionCatalogData.Empty;

@@ -5,7 +5,7 @@ using Serve100.Game;
 
 namespace Serve100.Infrastructure.Storage;
 
-public sealed partial class SqliteStateStore
+public partial class SqliteStateStore
 {
     private static async Task<LocalFateExchangeState> ReadFateExchange(SqliteConnection db,SqliteTransaction transaction,
         long accountRevision,CancellationToken token)

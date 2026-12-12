@@ -22,13 +22,9 @@ public static partial class Program
     {
         bool bridge110=options.Client110BridgeEnabled;
         bool sqliteMode=sqliteStorage is not null;
-        object DurableStore(IServiceProvider sp,Type contract)
-        {
-            if(!sqliteMode)return sp.GetRequiredService<MySqlStateStore>();
-            if(contract==typeof(ILocalEntryStore)||contract==typeof(ILocalAssetsStore)||contract==typeof(ILocalPlayerMailStore))
-                return sp.GetRequiredService<SqliteStateStore>();
-            return sp.GetRequiredService<SqliteStandaloneStores>();
-        }
+        // 两种存储都由同一个对象实现全部本地契约：MySQL 是 MySqlStateStore，单机是 SqliteLocalStorage。
+        // 组合根只按 IStateStore 取实例再按契约转型，业务与执行器接线不再需要判断存储类型。
+        static T Store<T>(IServiceProvider sp) where T:class=>(T)sp.GetRequiredService<IStateStore>();
         builder.Services.AddSingleton(options);
         if(client110DirectKey is not null)
         {
@@ -42,12 +38,11 @@ public static partial class Program
         bool degrade110Legacy=effective.ResourceBudget.IsClient110&&bridge110;
         if(sqliteMode)
         {
-            var sqliteStore=new SqliteStateStore(sqliteStorage!.DatabasePath);
+            var sqliteStore=new SqliteLocalStorage(sqliteStorage!.DatabasePath);
             sqliteStore.InitializeAsync(default).GetAwaiter().GetResult();
             if(gameplay.LocalAccountEnabled)sqliteStore.InitializeLocalEntryAsync(default).GetAwaiter().GetResult();
             builder.Services.AddSingleton(sqliteStore);
-            builder.Services.AddSingleton(new SqliteStandaloneStores(sqliteStore));
-            builder.Services.AddSingleton<IStateStore>(sp=>sp.GetRequiredService<SqliteStateStore>());
+            builder.Services.AddSingleton<IStateStore>(sp=>sp.GetRequiredService<SqliteLocalStorage>());
         }
         else
         {
@@ -98,7 +93,7 @@ public static partial class Program
                 typeof(ILocalGuildDungeonStore),
                 typeof(ILocalGuildPartyDungeonStore),
             })
-                builder.Services.AddSingleton(storeContract,sp=>DurableStore(sp,storeContract));
+                builder.Services.AddSingleton(storeContract,sp=>sp.GetRequiredService<IStateStore>());
         }
         if(testDatabaseLease!=null)
         {
@@ -121,34 +116,34 @@ public static partial class Program
         builder.Services.AddSingleton(sp=>Client110AccountFlagResources.Read(sp.GetService<PvfResourceProvider>()));
         if (bridge110 && gameplay.LocalAccountEnabled)
         {
-            builder.Services.AddSingleton<IClient110AchievementStore>(sp => sqliteMode?sp.GetRequiredService<SqliteStandaloneStores>():sp.GetRequiredService<MySqlStateStore>());
+            builder.Services.AddSingleton<IClient110AchievementStore>(Store<IClient110AchievementStore>);
             builder.Services.AddSingleton(sp => Client110AchievementSupport.Load(sp.GetRequiredService<PvfResourceProvider>()));
-            builder.Services.AddSingleton<IClient110AdventureCollectionStore>(sp => sqliteMode?sp.GetRequiredService<SqliteStandaloneStores>():sp.GetRequiredService<MySqlStateStore>());
+            builder.Services.AddSingleton<IClient110AdventureCollectionStore>(Store<IClient110AdventureCollectionStore>);
             builder.Services.AddSingleton(sp => Client110AdventureCollectionSupport.Load(sp.GetRequiredService<PvfResourceProvider>()));
-            builder.Services.AddSingleton<IClient110MonsterCollectionStore>(sp => sqliteMode?sp.GetRequiredService<SqliteStandaloneStores>():sp.GetRequiredService<MySqlStateStore>());
+            builder.Services.AddSingleton<IClient110MonsterCollectionStore>(Store<IClient110MonsterCollectionStore>);
             builder.Services.AddSingleton(sp => Client110MonsterCollectionSupport.Load(sp.GetRequiredService<PvfResourceProvider>()));
-            builder.Services.AddSingleton<IClient110ItemDictionaryBookmarkStore>(sp => sqliteMode?sp.GetRequiredService<SqliteStandaloneStores>():sp.GetRequiredService<MySqlStateStore>());
-            builder.Services.AddSingleton<IClient110SkinStorageStore>(sp => sqliteMode?sp.GetRequiredService<SqliteStandaloneStores>():sp.GetRequiredService<MySqlStateStore>());
+            builder.Services.AddSingleton<IClient110ItemDictionaryBookmarkStore>(Store<IClient110ItemDictionaryBookmarkStore>);
+            builder.Services.AddSingleton<IClient110SkinStorageStore>(Store<IClient110SkinStorageStore>);
             builder.Services.AddSingleton(sp => new Client110SkinStorageCatalog(sp.GetRequiredService<PvfResourceProvider>(), sp.GetRequiredService<LocalPvfItemTemplates>()));
             builder.Services.AddSingleton<IClient110SkinStorageCatalog>(sp => sp.GetRequiredService<Client110SkinStorageCatalog>());
-            builder.Services.AddSingleton<ILocalAradGabrielStore>(sp => sqliteMode?sp.GetRequiredService<SqliteStandaloneStores>():sp.GetRequiredService<MySqlStateStore>());
+            builder.Services.AddSingleton<ILocalAradGabrielStore>(Store<ILocalAradGabrielStore>);
             builder.Services.AddSingleton(sp => LocalAradGabrielSupport.Load(sp.GetRequiredService<PvfResourceProvider>()));
             builder.Services.AddSingleton(sp => Client110ReturnSupport.Load(
                 sp.GetRequiredService<PvfResourceProvider>(), sp.GetRequiredService<LocalPvfItemTemplates>(),
                 sp.GetRequiredService<Client110FameCatalog>(), sp.GetService<ILocalCollectBoxes>()));
-            builder.Services.AddSingleton<IClient110CardLotteryStore>(sp => sqliteMode?sp.GetRequiredService<SqliteStandaloneStores>():sp.GetRequiredService<MySqlStateStore>());
-            builder.Services.AddSingleton<IClient110AttendanceEventsStore>(sp => sqliteMode?sp.GetRequiredService<SqliteStandaloneStores>():sp.GetRequiredService<MySqlStateStore>());
-            builder.Services.AddSingleton<IClient110GrowthSupportStore>(sp => sqliteMode?sp.GetRequiredService<SqliteStandaloneStores>():sp.GetRequiredService<MySqlStateStore>());
-            builder.Services.AddSingleton<IClient110NightmareCloisterStore>(sp => sqliteMode?sp.GetRequiredService<SqliteStandaloneStores>():sp.GetRequiredService<MySqlStateStore>());
+            builder.Services.AddSingleton<IClient110CardLotteryStore>(Store<IClient110CardLotteryStore>);
+            builder.Services.AddSingleton<IClient110AttendanceEventsStore>(Store<IClient110AttendanceEventsStore>);
+            builder.Services.AddSingleton<IClient110GrowthSupportStore>(Store<IClient110GrowthSupportStore>);
+            builder.Services.AddSingleton<IClient110NightmareCloisterStore>(Store<IClient110NightmareCloisterStore>);
             builder.Services.AddSingleton<Client110NightmareCloisterRunRegistry>();
-            builder.Services.AddSingleton<IClient110ChnWeeklyMissionStore>(sp => sqliteMode?sp.GetRequiredService<SqliteStandaloneStores>():sp.GetRequiredService<MySqlStateStore>());
-            builder.Services.AddSingleton<IClient110DungeonAndLifeStore>(sp => sqliteMode?sp.GetRequiredService<SqliteStandaloneStores>():sp.GetRequiredService<MySqlStateStore>());
-            builder.Services.AddSingleton<IClient110AdvancedDungeonStore>(sp => sqliteMode?sp.GetRequiredService<SqliteStandaloneStores>():sp.GetRequiredService<MySqlStateStore>());
-            builder.Services.AddSingleton<IClient110AccountFriendStore>(sp => sqliteMode?sp.GetRequiredService<SqliteStandaloneStores>():sp.GetRequiredService<MySqlStateStore>());
-            // 主线任务与回归系统此前只靠 assets 对象判定接线；MySQL 的单一实现掩盖了它们没有 DI 注册。
-            // 单机 SQLite 把它们放在 SqliteStandaloneStores 上，必须显式注册，否则执行器不接线、命令落到未处理异常。
-            builder.Services.AddSingleton<IClient110MainMissionStore>(sp => sqliteMode?sp.GetRequiredService<SqliteStandaloneStores>():sp.GetRequiredService<MySqlStateStore>());
-            builder.Services.AddSingleton<IClient110ReturnStore>(sp => sqliteMode?sp.GetRequiredService<SqliteStandaloneStores>():sp.GetRequiredService<MySqlStateStore>());
+            builder.Services.AddSingleton<IClient110ChnWeeklyMissionStore>(Store<IClient110ChnWeeklyMissionStore>);
+            builder.Services.AddSingleton<IClient110DungeonAndLifeStore>(Store<IClient110DungeonAndLifeStore>);
+            builder.Services.AddSingleton<IClient110AdvancedDungeonStore>(Store<IClient110AdvancedDungeonStore>);
+            builder.Services.AddSingleton<IClient110AccountFriendStore>(Store<IClient110AccountFriendStore>);
+            // 主线任务与回归系统此前只靠 assets 对象判定接线；两种存储都实现它们，
+            // 显式注册只是让 DI 与对象判定给出同一个实例。
+            builder.Services.AddSingleton<IClient110MainMissionStore>(Store<IClient110MainMissionStore>);
+            builder.Services.AddSingleton<IClient110ReturnStore>(Store<IClient110ReturnStore>);
             builder.Services.AddSingleton(sp => Client110CardLotterySupport.Load(
                 sp.GetRequiredService<PvfResourceProvider>(), sp.GetRequiredService<LocalPvfItemTemplates>()));
             builder.Services.AddSingleton(sp => Client110AttendanceEventsSupport.Load(
@@ -200,7 +195,7 @@ public static partial class Program
             sp.GetRequiredService<Client110BakalRaidOptions>(),
             parties:sp.GetService<LocalPartyWorld>()));
         if (bridge110 && gameplay.LocalAccountEnabled)
-            builder.Services.AddSingleton<IClient110GuildPersistence>(sp => sqliteMode?sp.GetRequiredService<SqliteStandaloneStores>():sp.GetRequiredService<MySqlStateStore>());
+            builder.Services.AddSingleton<IClient110GuildPersistence>(Store<IClient110GuildPersistence>);
         builder.Services.AddSingleton(sp => new Client110GuildStateStore(
             Path.Combine(root, "runtime", "guild110-state.json"), sp.GetService<IClient110GuildPersistence>()));
         builder.Services.AddSingleton<LocalAvatarCompoundCatalog>();
@@ -530,16 +525,16 @@ public static partial class Program
                     sp.GetRequiredService<LocalRaidRecruiting>(),sp.GetRequiredService<LocalDeathLifecycle>(),options.SendQueueCapacity));
                 builder.Services.AddSingleton<ILocalRaidRewardStore>(sp=>
                 {
-                    if(sqliteMode)return sp.GetRequiredService<SqliteStandaloneStores>();
+                    if(sqliteMode)return Store<ILocalRaidRewardStore>(sp);
                     var store=sp.GetRequiredService<MySqlStateStore>();store.BindRaidRewardCatalog(sp.GetRequiredService<ILocalRaidSourceRewardCatalog>());
                     if(gameplay.RaidBiddingPolicy() is {} policy)store.BindRaidBiddingCatalog(sp.GetRequiredService<ILocalRaidBiddingSourceCatalog>(),policy);
                     return store;
                 });
-                builder.Services.AddSingleton<ILocalRaidBiddingStore>(sp=>sqliteMode?sp.GetRequiredService<SqliteStandaloneStores>():(MySqlStateStore)sp.GetRequiredService<ILocalRaidRewardStore>());
+                builder.Services.AddSingleton<ILocalRaidBiddingStore>(Store<ILocalRaidBiddingStore>);
                 builder.Services.AddSingleton(sp=>new LocalRaidBiddingCoordinator(sp.GetRequiredService<LocalRaidRecruiting>(),
                     sp.GetRequiredService<ILocalRaidBiddingStore>(),options.MaximumConnections));
                 builder.Services.AddSingleton<LocalRaidBiddingModule>();
-                builder.Services.AddSingleton<ILocalRaidSharedAdmissionStore>(sp=>sqliteMode?sp.GetRequiredService<SqliteStandaloneStores>():(MySqlStateStore)sp.GetRequiredService<ILocalRaidRewardStore>());
+                builder.Services.AddSingleton<ILocalRaidSharedAdmissionStore>(Store<ILocalRaidSharedAdmissionStore>);
                 builder.Services.AddSingleton(sp=>new LocalRaidSharedAdmissionCoordinator(sp.GetRequiredService<LocalRaidRecruiting>(),
                     sp.GetRequiredService<ILocalEntryStore>(),sp.GetRequiredService<ILocalAssetsStore>(),
                     sp.GetRequiredService<ILocalRaidSharedAdmissionStore>(),options.MaximumConnections));

@@ -4,7 +4,7 @@ using Serve100.Game;
 
 namespace Serve100.Infrastructure.Storage;
 
-public sealed partial class SqliteStateStore : ILocalPlayerMailStore
+public partial class SqliteStateStore : ILocalPlayerMailStore
 {
     public async Task<LocalPlayerMailContext> ReadPlayerMailContextAsync(LocalAccountSnapshot expected,CancellationToken token)
     {

@@ -7,7 +7,7 @@ using Serve100.Game;
 
 namespace Serve100.Infrastructure.Storage;
 
-public sealed partial class SqliteStateStore
+public partial class SqliteStateStore
 {
     // One exact-byte memo per store; it is never owner or COMMIT evidence.
     // A normal long-lived character already exceeds the former8 MiB limit.

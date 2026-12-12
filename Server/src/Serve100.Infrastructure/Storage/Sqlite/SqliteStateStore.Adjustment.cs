@@ -3,7 +3,7 @@ using Serve100.Game;
 
 namespace Serve100.Infrastructure.Storage;
 
-public sealed partial class SqliteStateStore : IAdjustmentStore
+public partial class SqliteStateStore : IAdjustmentStore
 {
     public async Task InitializeAdjustmentAsync(CancellationToken token)
     {

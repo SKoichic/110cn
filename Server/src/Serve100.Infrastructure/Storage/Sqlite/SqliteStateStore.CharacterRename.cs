@@ -5,7 +5,7 @@ using Serve100.Game;
 
 namespace Serve100.Infrastructure.Storage;
 
-public sealed partial class SqliteStateStore : ILocalCharacterRenameStore
+public partial class SqliteStateStore : ILocalCharacterRenameStore
 {
     public ValueTask<IPreparedLocalAssetsWrite> PrepareCharacterRenameGrantAsync(LocalAccountSnapshot expected,
         LocalAssetsSnapshot before,LocalCharacterRenameGrantPlan plan,CancellationToken token)

@@ -20,6 +20,21 @@ internal static class ArchitectureTests
     {
         yield return ("Architecture: five projects and actual compiled dependency boundaries", CurrentBoundaries);
         yield return ("Architecture: forbidden project, Socket and SQL references are rejected", RejectedDependencies);
+        yield return ("Architecture: every durable store contract has a SQLite implementation", LocalStoreContractCoverage);
+    }
+
+    // 单机存储必须与 MySQL 覆盖同一组契约：缺一个执行器就不接线，命令会落到未处理异常并断开连接。
+    private static Task LocalStoreContractCoverage()
+    {
+        var game = typeof(Serve100.Game.LocalAccountSnapshot).Assembly;
+        var mysql = typeof(Serve100.Infrastructure.Storage.MySqlStateStore).GetInterfaces().ToHashSet();
+        var sqlite = typeof(Serve100.Infrastructure.Storage.SqliteLocalStorage).GetInterfaces().ToHashSet();
+        string[] missing = game.GetTypes()
+            .Where(type => type.IsInterface && type.IsPublic && mysql.Contains(type) && !sqlite.Contains(type))
+            .Select(type => type.Name).OrderBy(name => name, StringComparer.Ordinal).ToArray();
+        Check.True(missing.Length == 0,
+            "SQLite storage is missing durable contracts: " + string.Join(", ", missing));
+        return Task.CompletedTask;
     }
 
     private static string ProjectPath(string project) => Path.Combine(Program.Root,

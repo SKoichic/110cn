@@ -5,7 +5,7 @@ using Serve100.Game;
 
 namespace Serve100.Infrastructure.Storage;
 
-public sealed partial class SqliteStateStore
+public partial class SqliteStateStore
 {
     // One immutable, derived value per store, bounded to1 MiB of UTF-16 source
     // plus its parsed profile. It never substitutes for an actual SQL read,

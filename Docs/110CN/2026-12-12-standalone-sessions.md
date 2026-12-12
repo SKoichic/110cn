@@ -200,3 +200,40 @@ AdventureEconomyReady Offers=36 MaximumLevel=50 ClientUI=NOT_OBSERVED
 - 「玩家不存在」提示需要提供触发动作才能定位。
 - 公会、拍卖、团本账本和部分 110CN 扩展进度仍是空读或写入拒绝；这些功能本轮没有实现。
 - 还有三个契约在单机 SQLite 下没有任何存储实现：`ILocalMedalGemStore`、`ILocalAdventurePurchaseStore`、`ILocalClient110AccountFlagStore`。它们的执行器在两种存储下都靠 `assets` 对象判定接线，SQLite 下仍判定不成立，相关请求会落到未处理命令并断开游戏连接。这是本轮之外的缺口，需要先决定这三项在单机是否保留再补存储。
+
+## 第七轮：存储层归一与契约补齐
+
+前六轮把单机 SQLite 一路修到能进城、能打副本，但转换本身仍漏进了业务与组合根：SQLite 把持久化契约拆在 `SqliteStateStore` 和 `SqliteStandaloneStores` 两个对象上，于是 `Program.Executors.cs` 用 `Store<T>()` 兜底对象判定，`Program.Services.cs` 里二十多处 `sqliteMode ? … : …` 分支，`FoundationService` 里又有 `is SqliteStateStore` 的绑定分支。本轮按「转换只发生在存储层」重做接线。
+
+### 归一个持久化 owner
+
+`SqliteStandaloneStores` 改为 [SqliteLocalStorage](../../Server/src/Serve100.Infrastructure/Storage/Sqlite/SqliteLocalStorage.cs)，直接继承 `SqliteStateStore`。一个实例同时满足账号/入口/资产契约和全部扩展契约，因此：
+
+- `Program.Services` 只创建一次实例，注册 `IStateStore`，其余契约统一写成 `Store<T>() => (T)sp.GetRequiredService<IStateStore>()`；MySQL 与 SQLite 走同一行注册代码，不再有 `sqliteMode` 三元分支。
+- `Program.Executors.cs` 撤回 main 版本，恢复 `assets is IClient110…Store` 判定：单机下 `ILocalAssetsStore` 的实例就是扩展契约的实现者，判定成立。
+- `ArchitectureTests` 新增反射用例「every durable store contract has a SQLite implementation」，缺任何一个契约立即失败。
+
+### 补齐此前完全没有实现的契约
+
+反射比对 MySQL 与 SQLite 的实现面，除已记录的 `ILocalMedalGemStore`、`ILocalAdventurePurchaseStore`、`ILocalClient110AccountFlagStore` 之外还有 8 个从未在 SQLite 侧出现：`ILocalAccountStoryStore`、`ILocalAradDailyStore`、`ILocalAuctionMarketStore`、`ILocalGmRosterMailStore`、`ILocalMidsummer2021Store`、`ILocalRaidSharedDurableReceiptReader`、`ILocalRosterLayoutStore`、`ILocalSirocoQuestStore`，加上 `ILocalGuildStore` 共 12 个。缺少它们的执行器不会接线，对应命令落到 `FoundationExecutor` 抛 `PENDING` 并断开游戏连接。本轮全部补上：只读契约返回空结果，写入契约抛 `InvalidDataException`（业务拒绝），执行器回失败包而不是断线，也不会静默丢进度。
+
+存储层内部说明同时改成中文玩家可见文案（例如「单机存档暂不支持冒险团购买」），不再把英文内部说明通过公告弹给玩家。
+
+### 副本租赁点落库
+
+租赁点此前从不读写，读到恒为 0，结算发租赁点时 `ValidateGameplayPlan` 又禁止变化，于是上一轮把业务校验放宽成「只允许增加」。本轮把放宽撤销（`LocalAssets.Validation.cs` 回到 main），改为在存储层按 MySQL 的口径处理：
+
+- `local-entry` 新增第 38 步 `local_rental_balance(account,points)`，账号级余额 0～400。
+- 资产读回把余额并进 `LocalAssetsSnapshot.RentalPoints`；写事务里余额变化按 MySQL 同样落表。
+- `PrepareDungeonRentalRewardAsync` 与新增的 `PrepareWeaponRentalAsync` 走 `LocalDungeonRentalRewardRules.Validate` / `LocalWeaponRentalRules.ValidatePlan` 专用证明，再复用通用 gameplay 提交，通用计划校验前把租赁点还原成原值（与 MySQL 第 427 行一致）。
+
+### 本轮验证
+
+- Server Release 构建 0 警告 0 错误。
+- `TEST.bat` 默认 smoke 24/24（含新增契约覆盖用例，7836 断言）；`--group storage,entry` 48/48；`--group dungeon,assets,entry,storage` 249/249。
+- 用运行目录存档副本（741376 字节）在隔离根目录启动：迁移到 `local-entry=38` 并创建 `local_rental_balance`，`FoundationReady`，`AdventureEconomyReady Offers=36 MaximumLevel=50`，`--request-stop` 正常退出；随后把新程序集替换进 `J:\DNF\WinServer110-SQLite-20261212\Server` 再用同一副本启动复核，仍到 `FoundationReady`。
+- 替换前把 Host/Infrastructure/Game/Protocol 程序集与存档备份到 `J:\DNF\WinServer110-SQLite-20261212\_backup-20261212-2035`。
+
+### 仍然没有迁移的功能
+
+以下仍是空读或业务拒绝（STORE 拒绝，不再断线）：公会、拍卖、团本账本与竞拍、在线累积/战令助力、成长支援、噩梦回廊、周常任务、主线任务、回归系统、勋章宝石、冒险团购买、账号属性升级、账号故事、阿拉德每日、仲夏活动、角色列表排布、图纸锻造、卡牌升级、晶体循环、宠物附魔、符文合成、110CN 装备成长与兑换支付、未央系列、专家职业、货物运输、收藏箱、史诗图鉴、放逐者山脉、黑色炼狱、异面入侵、组队副本、离线 GM 发放与角色邮件。要开启某项功能，按 MySQL 对应文件的校验与还原步骤补进 `SqliteStateStore.LocalAssets.cs` 的通用提交即可，不要改业务层。

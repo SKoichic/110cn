@@ -2,7 +2,7 @@ using Serve100.Game;
 
 namespace Serve100.Infrastructure.Storage;
 
-public sealed partial class SqliteStateStore
+public partial class SqliteStateStore
 {
     private LocalAssetsSnapshot BindCarrySnapshot(LocalAccountSnapshot account,LocalAssetsSnapshot snapshot)
         =>_currentCarryPolicy is null?snapshot:snapshot with

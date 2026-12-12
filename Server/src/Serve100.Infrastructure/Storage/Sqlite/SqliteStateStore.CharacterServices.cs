@@ -1,7 +1,7 @@
 using Microsoft.Data.Sqlite;
 using Serve100.Game;
 namespace Serve100.Infrastructure.Storage;
-public sealed partial class SqliteStateStore
+public partial class SqliteStateStore
 {
     private static async Task<LocalServiceDeadlines> ReadCharacterServices(SqliteConnection db,SqliteTransaction transaction,CancellationToken token)
     {

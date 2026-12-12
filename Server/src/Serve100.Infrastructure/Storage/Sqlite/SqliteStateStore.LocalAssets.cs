@@ -5,7 +5,7 @@ using Serve100.Game;
 
 namespace Serve100.Infrastructure.Storage;
 
-public sealed partial class SqliteStateStore : ILocalAssetsStore, ILocalAradStore, ILocalMileageStore,
+public partial class SqliteStateStore : ILocalAssetsStore, ILocalAradStore, ILocalMileageStore,
     ILocalAuraEmblemMoveStore, ILocalEpicDesignStore, ILocalBackgroundStore
 {
     public async Task<LocalAssetsSnapshot> ReadAssetsAsync(LocalAccountSnapshot expected,CancellationToken token)
@@ -83,7 +83,7 @@ public sealed partial class SqliteStateStore : ILocalAssetsStore, ILocalAradStor
             while(await historyReader.ReadAsync(token))cashPurchases[checked((uint)historyReader.GetInt64(0))]=new(historyReader.GetInt64(1),checked((uint)historyReader.GetInt64(2)));
         }
         using var wallet=db.CreateCommand();wallet.Transaction=transaction;
-        wallet.CommandText="SELECT gold,coin,personal_capacity_100,(SELECT cargo_capacity FROM local_entry_accounts WHERE account='local'),bag_expansion,(SELECT oculus_guide_bindings_json FROM local_entry_accounts WHERE account='local'),(SELECT treasure_gauge FROM local_entry_accounts WHERE account='local'),(SELECT unique_avatar_gauge FROM local_entry_accounts WHERE account='local') FROM local_entry_characters WHERE id=$id";
+        wallet.CommandText="SELECT gold,coin,personal_capacity_100,(SELECT cargo_capacity FROM local_entry_accounts WHERE account='local'),bag_expansion,(SELECT oculus_guide_bindings_json FROM local_entry_accounts WHERE account='local'),(SELECT treasure_gauge FROM local_entry_accounts WHERE account='local'),(SELECT unique_avatar_gauge FROM local_entry_accounts WHERE account='local'),(SELECT COALESCE((SELECT points FROM local_rental_balance WHERE account='local'),0)) FROM local_entry_characters WHERE id=$id";
         wallet.Parameters.AddWithValue("$id",selected.Id);using var values=await wallet.ExecuteReaderAsync(token);
         if(!await values.ReadAsync(token))throw new LocalEntryLeaseException();
         var receipts=ReadReceiptJson(db,transaction,selected.Id,token);
@@ -94,7 +94,8 @@ public sealed partial class SqliteStateStore : ILocalAssetsStore, ILocalAradStor
             AccountCargoCapacity=checked((ushort)values.GetInt32(3)),Cera=account.Cera,AccountCargoGold=account.AccountCargoGold,AccountRevision=account.AssetRevision,
             BagExpansion=checked((ushort)values.GetInt32(4)),CashPurchases=cashPurchases.ToImmutable(),Exchange=account.Exchange,Premium=account.Premium,
             OculusGuideBindings=JsonSerializer.Deserialize<ImmutableArray<LocalOculusGuideBinding>>(values.GetString(5)),
-            UniqueAvatarGauge=values.GetInt32(7),TreasureGauge=checked((uint)values.GetInt64(6))
+            UniqueAvatarGauge=values.GetInt32(7),TreasureGauge=checked((uint)values.GetInt64(6)),
+            RentalPoints=checked((uint)values.GetInt64(8))
         }),receipts.Memo);
     }
     public ValueTask<IPreparedLocalAssetsWrite> PrepareAssetsAsync(LocalAccountSnapshot expected,
@@ -114,10 +115,12 @@ public sealed partial class SqliteStateStore : ILocalAssetsStore, ILocalAradStor
         LocalAssetsSnapshot before,LocalCharacter character,LocalAssetsSnapshot next,LocalDungeonState run,
         ILocalWeaponRentalCatalog catalog,CancellationToken token)
     {
-        // 单机按同一份结算计划落库：先校验租赁点奖励的完整证明，再复用通用 gameplay 提交。
-        LocalDungeonRentalRewardRules.Validate(expected,before,next,run,catalog);
-        return await PrepareGameplayChangeCore(expected,before,character,next,null,token);
+        // 与 MySQL 相同的口径：租赁点奖励走专用结算证明，落库与角色/资产变化在同一事务。
+        return await PrepareGameplayChangeCore(expected,before,character,next,null,token,rentalClear:run,rentalCatalog:catalog);
     }
+    public async ValueTask<IPreparedLocalAssetsWrite> PrepareWeaponRentalAsync(LocalAccountSnapshot account,LocalAssetsSnapshot before,
+        LocalWeaponRentalPlan plan,ILocalWeaponRentalCatalog catalog,CancellationToken token)
+        => await PrepareGameplayChangeCore(account,before,account.Selected!,plan.Assets,null,token,rental:plan,rentalCatalog:catalog,townScene:plan.TownScene);
     public async ValueTask<IPreparedLocalAssetsWrite> PreparePetCareAsync(LocalAccountSnapshot expected,LocalAssetsSnapshot before,LocalPetCarePlan plan,CancellationToken token)
         =>await PrepareGameplayChangeCore(expected,before,plan.Character,plan.Assets,null,token,petCare:plan);
     public async ValueTask<IPreparedLocalAssetsWrite> PreparePetGrowthAsync(LocalAccountSnapshot expected,
@@ -258,7 +261,8 @@ public sealed partial class SqliteStateStore : ILocalAssetsStore, ILocalAradStor
         LocalEmblemPlan? emblem=null,LocalEquipmentEmblemPlan? equipmentEmblem=null,LocalEquipmentSocketPlan? equipmentSocket=null,
         LocalEmblemUpgradePlan? emblemUpgrade=null,LocalContractGrantProof? contractGrant=null,LocalTutorialCompletionPlan? tutorial=null,LocalAradMutation? arad=null,
         LocalPetEvolutionPlan? petEvolution=null,LocalChannelTownScene? townScene=null,LocalDamageFontPlan? damageFont=null,
-        LocalBattlePassExperienceItemPlan? battlePassExperienceItem=null,bool allowPetArtifactDisassembly=false)
+        LocalBattlePassExperienceItemPlan? battlePassExperienceItem=null,bool allowPetArtifactDisassembly=false,
+        LocalDungeonState? rentalClear=null,ILocalWeaponRentalCatalog? rentalCatalog=null,LocalWeaponRentalPlan? rental=null)
     {
         LocalAssetsRules.Validate(before,expected);
         townScene?.RequireTown(expected);
@@ -273,6 +277,8 @@ public sealed partial class SqliteStateStore : ILocalAssetsStore, ILocalAradStor
         else if(nextCharacter.Gameplay.Tutorial!=expected.Selected!.Gameplay.Tutorial)
             throw new InvalidDataException("Tutorial progress requires its dedicated durable proof");
         arad?.Validate(expected,before);
+        if(rentalClear is not null)LocalDungeonRentalRewardRules.Validate(expected,before,next,rentalClear,rentalCatalog!);
+        if(rental is not null)LocalWeaponRentalRules.ValidatePlan(expected,before,rental,rentalCatalog!);
         if(cloneMove is not null)
         {
             LocalAvatarCloneMoveRules.ValidatePlan(expected,before,cloneMove);
@@ -354,6 +360,8 @@ public sealed partial class SqliteStateStore : ILocalAssetsStore, ILocalAradStor
         if(skillStyle is not null)verifiedCharacter=verifiedCharacter with {Gameplay=verifiedCharacter.Gameplay with {SkillStyles=expected.Selected!.Gameplay.SkillStyles}};
         if(tutorial is not null)verifiedCharacter=LocalTutorialRules.Restore(verifiedCharacter,expected.Selected!);
         var verifiedAssets=skillStyle is null&&premium is null&&battlePass is null&&battlePassMission is null&&battlePassExperienceItem is null?next:next with {Premium=before.Premium};
+        // 租赁点由专用结算/购买证明放行，通用计划校验只看其余字段。
+        if(rentalClear is not null||rental is not null)verifiedAssets=verifiedAssets with {RentalPoints=before.RentalPoints};
         if(luckyBox is not null)verifiedAssets=verifiedAssets with {TreasureGauge=before.TreasureGauge};
         if(automaticRepair is not null)verifiedAssets=LocalAutomaticRepairRules.RestoreTargets(before,verifiedAssets,automaticRepair);
         if(containerCoupon is not null)verifiedAssets=LocalContainerCouponRules.RestoreCapacity(before,verifiedAssets);
@@ -374,7 +382,7 @@ public sealed partial class SqliteStateStore : ILocalAssetsStore, ILocalAradStor
         if(equipmentSocket is not null)socketedItems=(socketedItems??ImmutableHashSet<Guid>.Empty).Union(LocalEquipmentSocketRules.SocketedItems(equipmentSocket));
         if(emblemUpgrade is not null)socketedItems=(socketedItems??ImmutableHashSet<Guid>.Empty).Union(LocalEmblemUpgradeRules.SocketedItems(emblemUpgrade));
         LocalAssetsRules.ValidateGameplayPlan(expected,before,verifiedCharacter,verifiedAssets,repairCatalog,craftCatalog,craftTemplates,freePurchase,freeCatalog,freeTemplates,seriaPurchase,seriaCatalog,npcPurchase,npcCatalog,
-            emblem is null?null:LocalEmblemRules.SocketedAvatars(emblem),socketedItems,contractGrant,townScene:townScene,allowPetArtifactDisassembly:allowPetArtifactDisassembly);
+            emblem is null?null:LocalEmblemRules.SocketedAvatars(emblem),socketedItems,contractGrant,rental is not null||rentalClear is not null,townScene:townScene,allowPetArtifactDisassembly:allowPetArtifactDisassembly);
         LocalAssetCarryingRules.ValidateTransition(expected,before,next,nextCharacter);
         if(playerMail is not null)LocalPlayerMailValidation.ValidatePlan(expected,before,playerMail);
         if(battlePassCombat is not null)_=battlePassCombat.Events(expected,before,next);
@@ -386,6 +394,7 @@ public sealed partial class SqliteStateStore : ILocalAssetsStore, ILocalAradStor
             && nextCharacter.Stats.Values.OrderBy(p=>p.Key).SequenceEqual(expected.Selected.Stats.Values.OrderBy(p=>p.Key))
             && LocalItemRules.SameProfile(nextCharacter.Gameplay,expected.Selected.Gameplay) && playerMail is null
             && (arad is null||expected.Adventure.Same(arad.Adventure))
+            && (rentalClear is null||next.RentalPoints==before.RentalPoints)
             && LocalTownRules.Point(nextCharacter)==LocalTownRules.Point(expected.Selected)&&progressProof is null;
         SqliteConnection? db=null;SqliteTransaction? transaction=null;
         try
@@ -399,6 +408,8 @@ public sealed partial class SqliteStateStore : ILocalAssetsStore, ILocalAradStor
             else if(nextCharacter.Gameplay.Tutorial!=current.Selected!.Gameplay.Tutorial)
                 throw new InvalidDataException("Tutorial progress changed during preparation");
             arad?.Validate(current,actual);
+            if(rentalClear is not null)LocalDungeonRentalRewardRules.Validate(current,actual,next,rentalClear,rentalCatalog!);
+            if(rental is not null)LocalWeaponRentalRules.ValidatePlan(current,actual,rental,rentalCatalog!);
             if(cloneMove is not null)LocalAvatarCloneMoveRules.ValidatePlan(current,actual,cloneMove);
             if(damageFont is not null)LocalDamageFontRules.ValidatePlan(current,actual,damageFont);
             if(crystalSelection is not null)LocalCrystalContractRules.ValidatePlan(current,actual,crystalSelection);
@@ -484,7 +495,7 @@ public sealed partial class SqliteStateStore : ILocalAssetsStore, ILocalAradStor
             }
             var materialized=LocalItemRules.WithItems(next,LocalItemRules.All(next).Select(x=>x.InstanceId==Guid.Empty?x with {InstanceId=Allocate()}:x));
             long revision=checked(before.Revision+1);
-            bool shared=next.AccountCargoGold!=before.AccountCargoGold||next.UniqueAvatarGauge!=before.UniqueAvatarGauge||next.Cera!=before.Cera||next.Premium!=before.Premium||next.TreasureGauge!=before.TreasureGauge||next.AccountCargoCapacity!=before.AccountCargoCapacity||!SameCargo(before,next)||!LocalItemRules.SameCashPurchases(before,next)||!LocalOculusGuideBindingRules.Same(before,next);
+            bool shared=next.AccountCargoGold!=before.AccountCargoGold||next.UniqueAvatarGauge!=before.UniqueAvatarGauge||next.Cera!=before.Cera||next.Premium!=before.Premium||next.TreasureGauge!=before.TreasureGauge||next.AccountCargoCapacity!=before.AccountCargoCapacity||next.RentalPoints!=before.RentalPoints||!SameCargo(before,next)||!LocalItemRules.SameCashPurchases(before,next)||!LocalOculusGuideBindingRules.Same(before,next);
             materialized=materialized with {Revision=revision,LastMove=next.LastMove,
                 AccountRevision=shared?checked(before.AccountRevision+1):before.AccountRevision};
             var completeGrants=LocalAssetMutations.Granted(before,materialized);
@@ -590,6 +601,16 @@ public sealed partial class SqliteStateStore : ILocalAssetsStore, ILocalAradStor
                 await history.ExecuteNonQueryAsync(token);
             }
             await SaveAssetRows(db,transaction,before,materialized,token);
+            if(materialized.RentalPoints!=before.RentalPoints)
+            {
+                using var balance=db.CreateCommand();balance.Transaction=transaction;
+                balance.CommandText="""
+                    INSERT INTO local_rental_balance(account,points) VALUES('local',$points)
+                    ON CONFLICT(account) DO UPDATE SET points=excluded.points;
+                    """;
+                balance.Parameters.AddWithValue("$points",(long)materialized.RentalPoints);
+                if(await balance.ExecuteNonQueryAsync(token)!=1)throw new LocalEntryLeaseException();
+            }
             await SavePremium(db,transaction,before,materialized,token);
             await AppendFateExchange(db,transaction,before,next,materialized,token);
             var saved=await ReadLocalSnapshot(db,transaction,token);var savedAssets=await ReadAssets(db,transaction,saved,token);

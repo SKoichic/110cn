@@ -4,7 +4,7 @@ using Serve100.Game;
 
 namespace Serve100.Infrastructure.Storage;
 
-public sealed partial class SqliteStateStore
+public partial class SqliteStateStore
 {
     // Special assets and mail share the character aggregate; this index fences identities across every owner and table.
     private static async Task<(HashSet<Guid> Identities,HashSet<uint> Serials)> ReadGlobalAssetIdentityIndex(

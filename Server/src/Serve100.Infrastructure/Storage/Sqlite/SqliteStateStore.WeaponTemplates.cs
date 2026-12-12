@@ -4,7 +4,7 @@ using Serve100.Game;
 
 namespace Serve100.Infrastructure.Storage;
 
-public sealed partial class SqliteStateStore
+public partial class SqliteStateStore
 {
     private const string FrozenWeaponTemplateProperty="FrozenWeaponTemplate";
     private static string SerializeWeaponAttributes(LocalItemAsset row)

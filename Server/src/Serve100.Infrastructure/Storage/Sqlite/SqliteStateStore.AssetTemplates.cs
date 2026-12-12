@@ -4,7 +4,7 @@ using Serve100.Game;
 
 namespace Serve100.Infrastructure.Storage;
 
-public sealed partial class SqliteStateStore
+public partial class SqliteStateStore
 {
     // Startup prewarming reads persisted template identities only; it does not change ownership or re-evaluate saved attributes.
     public async Task<ImmutableArray<uint>> ReadOwnedItemTemplateIdsAsync(CancellationToken token)

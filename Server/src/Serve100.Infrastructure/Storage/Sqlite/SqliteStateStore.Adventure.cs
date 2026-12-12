@@ -4,7 +4,7 @@ using Serve100.Game;
 
 namespace Serve100.Infrastructure.Storage;
 
-public sealed partial class SqliteStateStore : ILocalAdventureStore
+public partial class SqliteStateStore : ILocalAdventureStore
 {
     private LocalAdventureEconomyCatalog? _adventureEconomy;
 

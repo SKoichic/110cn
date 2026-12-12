@@ -49,8 +49,7 @@ public static partial class LocalAssetsRules
         if(!LocalDamageFontRules.Same(previous.Gameplay.DamageFonts,character.Gameplay.DamageFonts))
             throw new InvalidDataException("Damage-font ownership and selection require their dedicated character proof");
         if(before.TreasureGauge!=next.TreasureGauge)throw new InvalidDataException("Treasure gauge changes require their dedicated lucky-box proof");
-        // 租赁点只允许单调增加：增加由副本结算的专用证明校验，消费仍必须走专用购买证明。
-        if(next.RentalPoints<before.RentalPoints)throw new InvalidDataException("Rental point spending requires its dedicated purchase proof");
+        if(before.RentalPoints!=next.RentalPoints)throw new InvalidDataException("Rental points require their dedicated purchase proof");
         LocalPremiumRules.ValidateNewWear(account,before,character,next);
         LocalMythologyRules.ValidateNewWear(before,next);
         LocalSkillBuilds.Validate(character.Gameplay);

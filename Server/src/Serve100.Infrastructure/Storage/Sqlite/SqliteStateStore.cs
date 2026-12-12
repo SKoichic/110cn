@@ -4,7 +4,7 @@ using Serve100.Game;
 namespace Serve100.Infrastructure.Storage;
 
 /// <summary>Minimal storage contract for the foundation; no migrated player schema.</summary>
-public sealed partial class SqliteStateStore : IStateStore, ICounterStore, ILocalEntryStore
+public partial class SqliteStateStore : IStateStore, ICounterStore, ILocalEntryStore
 {
     private readonly string _connectionString;
     private ILocalAssetCarryPolicy? _currentCarryPolicy;

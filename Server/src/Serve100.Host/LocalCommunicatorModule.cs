@@ -26,7 +26,7 @@ public static class LocalCommunicatorModule
             if(success)
             {
                 var actor=LocalEntryModule.View(outcome.Account.Selected!);
-                packets.Add((0,23,LocalEntryPackets.Area(actor)));packets.Add((0,24,LocalEntryPackets.Town(actor)));
+                packets.Add((0,23,context.Client110Bridge?Client110EntryPackets.Area(actor):LocalEntryPackets.Area(actor)));packets.Add((0,24,context.Client110Bridge?Client110EntryPackets.Town(actor):LocalEntryPackets.Town(actor)));
             }
             // Construct all frames before publishing. Real C35 owns actor, bag,
             // skills and quest restoration through the existing recovery barrier.

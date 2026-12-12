@@ -209,7 +209,7 @@ public static class LocalRevivalModule
                         &&(channel.SpecialChannelId is 69 or 72 or 73||LocalSpecialChannelRules.IsClient110(channel.SpecialChannelId))))
                 actor=actor with {Town=checked((byte)point.Town),Area=checked((byte)point.Area),X=point.X,Y=point.Y,
                     Direction=point.Direction,AreaState=0};
-            await Notice(23,LocalEntryPackets.Area(actor));await Notice(24,LocalEntryPackets.Town(actor));
+            await Notice(23,context.Client110Bridge?Client110EntryPackets.Area(actor):LocalEntryPackets.Area(actor));await Notice(24,context.Client110Bridge?Client110EntryPackets.Town(actor):LocalEntryPackets.Town(actor));
         }
         ValueTask Notice(ushort op,byte[] body)=>context.SendAsync(PacketCodec.EncodeGame(PacketDirection.ServerToClient,0,op,sequence,body),token);
         ValueTask Reply(ushort op,byte[] body)=>context.SendAsync(PacketCodec.EncodeGame(PacketDirection.ServerToClient,1,op,sequence,body),token);

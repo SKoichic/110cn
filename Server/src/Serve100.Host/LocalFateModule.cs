@@ -104,7 +104,7 @@ public static class LocalFateModule
                     throw new ProtocolException("NPC activity town transition failed: "+outcome.Status);
                 var actor=LocalEntryModule.View(outcome.State.Selected!);
                 var frames=new[]{PacketCodec.EncodeGame(PacketDirection.ServerToClient,1,36,packet.Sequence,LocalEntryPackets.Ack()),
-                    PacketCodec.EncodeGame(PacketDirection.ServerToClient,0,24,packet.Sequence,LocalEntryPackets.Town(actor))};
+                    PacketCodec.EncodeGame(PacketDirection.ServerToClient,0,24,packet.Sequence,context.Client110Bridge?Client110EntryPackets.Town(actor):LocalEntryPackets.Town(actor))};
                 foreach(var frame in frames)await context.SendAsync(frame,token);
                 return new("LocalFateTownChanged");
                 }
@@ -287,7 +287,7 @@ public static class LocalFateModule
                     if(outcome.Result==LocalFateStatus.ReturnReplay)break;
                 }
                 if(outcome.RemoveInstanceBuff && definition.InstanceBuff>0)Notice(474,LocalFatePackets.BuffRemove5(definition.InstanceBuff));
-                Notice(23,LocalEntryPackets.Area(actor));Notice(24,LocalEntryPackets.Town(actor));ChangedMail();break;
+                Notice(23,context.Client110Bridge?Client110EntryPackets.Area(actor):LocalEntryPackets.Area(actor));Notice(24,context.Client110Bridge?Client110EntryPackets.Town(actor):LocalEntryPackets.Town(actor));ChangedMail();break;
             case LocalFateStatus.Ignored:break;
             default:throw new ProtocolException("Unsupported activity projection state");
         }

@@ -21,7 +21,7 @@ public static class LocalTeleportModule
             if(success)
             {
                 var actor=LocalEntryModule.View(outcome.Account.Selected!);
-                packets.Add((0,23,LocalEntryPackets.Area(actor)));packets.Add((0,24,LocalEntryPackets.Town(actor)));
+                packets.Add((0,23,context.Client110Bridge?Client110EntryPackets.Area(actor):LocalEntryPackets.Area(actor)));packets.Add((0,24,context.Client110Bridge?Client110EntryPackets.Town(actor):LocalEntryPackets.Town(actor)));
             }
             else packets.Add((0,LocalServerNoticePackets.Opcode,LocalServerNoticePackets.Announcement(Failure(outcome.Result,outcome.Reason))));
             var frames=packets.Select(p=>PacketCodec.EncodeGame(PacketDirection.ServerToClient,p.Class,p.Opcode,packet.Sequence,p.Body)).ToArray();

@@ -12,9 +12,12 @@ public static class LocalTutorialModule
     public static async ValueTask ProjectCompletionAsync(LocalTutorialOutcome outcome,RouteContext context,ushort sequence,CancellationToken token)
     {
         var actor=LocalEntryModule.View(outcome.Account.Selected!);
+        // 110CN 的 N23/N24 是 U32 城镇/区域加多角色表；用 100 版 12 字节 Town 会被客户端
+        // 判成坏包（客户端回报 opcode 24 解析错误），教程结束就停在副本场景里。
         (ushort Opcode,byte[] Body)[] bodies=[(2,LocalActorProjection.Mode1(context,actor,full:true)),
             ..LocalSpecialAssetsModule.RuneRefresh(outcome.Account.Selected!),
-            (23,LocalEntryPackets.Area(actor)),(24,LocalEntryPackets.Town(actor))];
+            (23,context.Client110Bridge?Client110EntryPackets.Area(actor):LocalEntryPackets.Area(actor)),
+            (24,context.Client110Bridge?Client110EntryPackets.Town(actor):LocalEntryPackets.Town(actor))];
         foreach(var (opcode,body) in bodies)
             await context.SendAsync(PacketCodec.EncodeGame(PacketDirection.ServerToClient,0,opcode,sequence,body),token);
     }

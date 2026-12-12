@@ -20,8 +20,12 @@ public sealed class LocalEntryModule(ILocalEntryStore store, byte[] channelScrip
         =>result.Outcome is "LocalEntryRaidLoading" or "LocalEntryRaidEntered";
 
     internal static bool IsInitialTownProjection(RouteResult result)
+        // 开场教程结束也是一次"刚进城镇"：客户端要靠同一组入场投影（任务、成就、图鉴、
+        // 装扮栏、副本与生活等）才会解锁任务、副本入口和频道操作。少了这组投影，
+        // 客户端会一直卡在教程后的半初始化状态，只有重连一次才恢复。
         =>IsInitialRaidProjection(result)
-            || result.Outcome is "LocalEntryTownLoading" or "LocalEntryTownEntered" or "LocalEntryOculusLoading" or "LocalEntryOculusEntered";
+            || result.Outcome is "LocalEntryTownLoading" or "LocalEntryTownEntered" or "LocalEntryOculusLoading" or "LocalEntryOculusEntered"
+                or "LocalTutorialCompleted";
 
     private sealed class AccountAdmission(string account)
     {

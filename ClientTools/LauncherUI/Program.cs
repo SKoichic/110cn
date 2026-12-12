@@ -155,6 +155,8 @@ internal sealed partial class LauncherForm : Form
             var json = doc.RootElement;
             if (json.TryGetProperty("client", out var c)) client = c.GetString() ?? "";
             if (json.TryGetProperty("serverPackDir", out var sp)) serverPackDir = sp.GetString() ?? "";
+            if (json.TryGetProperty("connectHost", out var host) && host.GetString() is { Length: > 0 } hostText) connectHost = hostText;
+            if (json.TryGetProperty("connectAccount", out var account) && account.GetString() is { Length: > 0 } accountText) connectAccount = accountText;
 
             if (json.TryGetProperty("remember", out var r)) remember = r.GetBoolean();
             if (json.TryGetProperty("multiClient", out var m)) multiClient = m.GetBoolean();
@@ -165,7 +167,7 @@ internal sealed partial class LauncherForm : Form
     private void SaveSettings()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(settingsPath)!);
-        File.WriteAllText(settingsPath, JsonSerializer.Serialize(new { client, serverPackDir, remember, multiClient }, new JsonSerializerOptions { WriteIndented = true }));
+        File.WriteAllText(settingsPath, JsonSerializer.Serialize(new { client, serverPackDir, connectHost, connectAccount, remember, multiClient }, new JsonSerializerOptions { WriteIndented = true }));
     }
 
     private async Task InitializeWebViewAsync()
@@ -223,6 +225,7 @@ internal sealed partial class LauncherForm : Form
                 case "server-toggle": await SetServer110Async(!serverUp); break;
                 case "game-stop": Stop110Game(); break;
                 case "browse-server": BrowseServerPack(); break;
+                case "save-connect": SaveConnect(message); break;
                 case "mods-refresh": SendMods110(); break;
                 case "mod-toggle": ToggleMod110(message); break;
                 case "mods-apply": await ApplyMods110Async(); break;
@@ -239,10 +242,10 @@ internal sealed partial class LauncherForm : Form
                     break;
                 case "recheck":
                 case "check": await CheckClientAsync(); break;
-                case "gm": Toast("GM 控制台仍使用服务端自带页面，当前界面尚未接入发放。"); break;
-                case "export":
+                case "gm": await OpenStandaloneGmAsync(); break;
+                case "export": ExportStandaloneDiagnostics(); break;
                 case "open-bundles":
-                case "open-last-report":
+                case "open-last-report": OpenDiagnosticFolder(); break;
                 case "open-run": OpenServerLogs(); break;
                 case "open-community": Send(new { type = "open", name = "help" }); break;
                 case "update-check":
@@ -251,16 +254,16 @@ internal sealed partial class LauncherForm : Form
                     Send(new { type = "update", state = "unsupported", installed = "110CN 本地版", message = "本地登录器不检查在线更新。" });
                     break;
                 case "confirm-reply": break;
-                case "refresh-saves":
-                case "backup":
-                case "restore":
-                case "choose-save":
+                case "refresh-saves": SendState(); SendPanelState(); break;
+                case "backup": BackupStandaloneSave(); break;
+                case "restore": RestoreStandaloneSave(Read(message, "file")); break;
+                case "choose-save": ImportStandaloneSave(); break;
+                case "open-saves": OpenStandaloneSaveFolder(); break;
                 case "start-over-save":
-                case "open-saves":
                 case "settings-save":
                 case "settings-revert":
                 case "account-pick":
-                    Toast("这项仍沿用原登录器能力，当前这套界面尚未接上。");
+                    Toast("单机存档请用备份、恢复和选择存档文件。");
                     break;
                 case "ready":
                     Refresh110Status();
@@ -535,8 +538,11 @@ internal sealed partial class LauncherForm : Form
             string knownClient = Path.Combine(known, "client");
             if (File.Exists(Path.Combine(knownClient, "DNF.exe"))) client = knownClient;
         }
-        if (string.IsNullOrWhiteSpace(serverPackDir) && Local110ServerController.IsValidServerPack(known))
-            serverPackDir = known;
+        if (string.IsNullOrWhiteSpace(serverPackDir))
+        {
+            string beside = Local110ServerController.DefaultServerDirectory(AppContext.BaseDirectory);
+            if (Local110ServerController.IsValidServerPack(beside)) serverPackDir = beside;
+        }
     }
 
     private void OpenServerLogs()
@@ -558,7 +564,7 @@ internal sealed partial class LauncherForm : Form
             clientDirectory = client ?? "",
             busy,
             busyText = busy ? stage : "",
-            report = new { busy = false, path = "", error = "", entries = 0, skipped = 0 },
+            report = new { busy = false, path = lastDiagnosticPath ?? "", error = diagnosticError, entries = 0, skipped = 0 },
             client = new
             {
                 text = clientOk ? "已就绪" : "未选择",
@@ -567,7 +573,16 @@ internal sealed partial class LauncherForm : Form
             },
             clients = gameRunning ? new object[] { new { path = client } } : Array.Empty<object>(),
             stage = new { text = stage, tone = "" },
-            launch = new { text = busy ? "请稍候" : "开始游戏", enabled = !busy },
+            launch = new { text = busy ? "请稍候" : gameRunning ? "关闭游戏" : "开始游戏", enabled = !busy },
+            saves = StandaloneSavesView(),
+            standalone = new
+            {
+                server = server110Status.ServerDirectory,
+                host = connectHost,
+                account = connectAccount,
+                channelPort = server110Status.ChannelPort,
+                gamePort = server110Status.GamePort
+            },
             progress = busy ? new { text = stage, detail = stage, tone = "", working = stage } : null,
             serverButtons = new
             {
@@ -575,7 +590,11 @@ internal sealed partial class LauncherForm : Form
                 stop = serverUp && !busy,
                 toggleText = serverUp ? "停止本地服务" : "启动本地服务"
             },
-            ports = Array.Empty<object>(),
+            ports = new object[]
+            {
+                new { role = "频道", endpoint = connectHost + ":" + server110Status.ChannelPort, listener = Local110ServerController.IsPortListening(server110Status.ChannelPort) ? "监听中" : "未监听", established = 0, foreign = false, idle = !serverUp },
+                new { role = "游戏", endpoint = connectHost + ":" + server110Status.GamePort, listener = Local110ServerController.IsPortListening(server110Status.GamePort) ? "监听中" : "未监听", established = 0, foreign = false, idle = !serverUp }
+            },
             channels = Array.Empty<object>(),
             preflight = BuildPreflight(clientOk),
             version = "110CN " + CurrentVersionText,
@@ -605,8 +624,9 @@ internal sealed partial class LauncherForm : Form
         return
         [
             new { name = "110CN 客户端", state = clientOk ? "ok" : "error", detail = clientOk ? client : "尚未选择包含 DNF.exe 的目录" },
-            new { name = "本地服务端", state = pack ? "ok" : "error", detail = pack ? server110Status.ServerDirectory : "未找到 game\\Serve100.Host.exe" },
-            new { name = "频道端口", state = serverUp ? "ok" : "warn", detail = serverUp ? $"{server110Status.ChannelPort} 正在监听" : $"配置端口 {server110Status.ChannelPort}，服务端未启动" },
+            new { name = "单机服务端", state = pack ? "ok" : "error", detail = pack ? server110Status.ServerDirectory : "未找到登录器同目录的 Server 文件夹" },
+            new { name = "频道端口", state = serverUp ? "ok" : "warn", detail = $"配置 {server110Status.ChannelPort}" + (serverUp ? "，正在监听" : "，服务端未启动") },
+            new { name = "游戏端口", state = serverUp ? "ok" : "warn", detail = $"配置 {server110Status.GamePort}" + (Local110ServerController.IsPortListening(server110Status.GamePort) ? "，正在监听" : "，服务端未启动") },
             new { name = "Script.pvf", state = hasPvf ? "ok" : "warn", detail = hasPvf ? "服务端已有 Script.pvf" : "启动时会尝试从客户端复制" }
         ];
     }

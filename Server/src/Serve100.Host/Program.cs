@@ -132,6 +132,12 @@ public static partial class Program
             CloudDirectAdmission? cloudDirectAdmission=direct100?new(directCertificate!,
                 CloudTunnelTicket.ReadKey(Environment.GetEnvironmentVariable("S9A1_CLOUD_TUNNEL_KEY")),gameplay.NativeTownProfile140):null;
             byte[]? client110DirectKey=direct110?CloudTunnelTicket.ReadKey(Environment.GetEnvironmentVariable("S9A1_CLOUD_TUNNEL_KEY")):null;
+            if(options.StandaloneNativeEntry)
+            {
+                if(!SqliteRuntimeConfiguration.IsEnabled(builder.Configuration))
+                    throw new InvalidOperationException("Standalone native entry requires SQLite storage.");
+                client110DirectKey=StandaloneNativeTicket.LoadOrCreate(root);
+            }
             CloudTunnelAdmission? cloudAdmission=cloudEnabled&&!directEnabled
                 ?new(CloudTunnelTicket.ReadKey(Environment.GetEnvironmentVariable("S9A1_CLOUD_TUNNEL_KEY")),gameplay.NativeTownProfile140):null;
             string? pvfSha256=null;

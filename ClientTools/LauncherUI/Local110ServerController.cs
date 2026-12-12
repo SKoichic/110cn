@@ -8,7 +8,7 @@ using System.Text.Json;
 namespace S9A1.LauncherUI;
 
 /// <summary>
-/// 110CN 本地服务端一键启停控制器（复用 dist/WinServer110-* 已构建产物）。
+/// 单机服务端启停控制器。默认目录是登录器同目录的 Server 文件夹。
 /// </summary>
 internal static class Local110ServerController
 {
@@ -17,43 +17,98 @@ internal static class Local110ServerController
         string ServerDirectory,
         string GameDirectory,
         int ChannelPort,
+        int GamePort,
         int? HostPid,
         string Summary);
 
-    public static string ResolveServerDirectory(string root, string? configuredDirectory)
+    public static string DefaultServerDirectory(string launcherDirectory)
+        => Path.GetFullPath(Path.Combine(launcherDirectory, "Server"));
+
+    public static string ResolveServerDirectory(string launcherDirectory, string? configuredDirectory)
     {
         if (!string.IsNullOrWhiteSpace(configuredDirectory) && IsValidServerPack(configuredDirectory))
             return Path.GetFullPath(configuredDirectory);
 
-        string distDir = Path.Combine(root, "dist");
-        if (Directory.Exists(distDir))
-        {
-            var latest = Directory.GetDirectories(distDir, "WinServer110-*")
-                .Where(IsValidServerPack)
-                .OrderByDescending(d => Path.GetFileName(d), StringComparer.OrdinalIgnoreCase)
-                .FirstOrDefault();
-            if (latest is not null) return Path.GetFullPath(latest);
-        }
+        string beside = DefaultServerDirectory(launcherDirectory);
+        if (IsValidServerPack(beside)) return beside;
+        if (!string.IsNullOrWhiteSpace(configuredDirectory)) return Path.GetFullPath(configuredDirectory);
+        return beside;
+    }
 
-        return string.IsNullOrWhiteSpace(configuredDirectory) ? "" : Path.GetFullPath(configuredDirectory);
+    public static string HostRoot(string serverDirectory)
+    {
+        string full = Path.GetFullPath(serverDirectory);
+        if (File.Exists(Path.Combine(full, "Serve100.Host.exe"))) return full;
+        string nested = Path.Combine(full, "game");
+        if (File.Exists(Path.Combine(nested, "Serve100.Host.exe"))) return nested;
+        return full;
     }
 
     public static bool IsValidServerPack(string directory)
         => !string.IsNullOrWhiteSpace(directory)
-           && File.Exists(Path.Combine(directory, "game", "Serve100.Host.exe"));
+           && File.Exists(Path.Combine(HostRoot(directory), "Serve100.Host.exe"));
 
-    public static int ReadChannelPort(string serverDirectory)
+    public static bool IsSqlitePack(string serverDirectory)
     {
-        int port = 28001;
-        foreach (string name in new[] { "server.json", "local.json" })
+        string hostRoot = HostRoot(serverDirectory);
+        foreach (string name in new[] { "local.json", "server.json" })
         {
-            string path = Path.Combine(serverDirectory, "game", "config", name);
+            string path = Path.Combine(hostRoot, "config", name);
+            if (!File.Exists(path)) continue;
+            try
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(path));
+                if (doc.RootElement.TryGetProperty("Storage", out var storage)
+                    && storage.TryGetProperty("Provider", out var provider)
+                    && string.Equals(provider.GetString(), "Sqlite", StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            catch { }
+        }
+        return false;
+    }
+
+    public static int ReadChannelPort(string serverDirectory) => ReadPort(serverDirectory, "ChannelPort", 28001);
+
+    public static IReadOnlyList<int> ReadAdditionalPorts(string serverDirectory)
+    {
+        var ports = new HashSet<int>();
+        string hostRoot = HostRoot(serverDirectory);
+        foreach (string file in new[] { "server.json", "local.json" })
+        {
+            string path = Path.Combine(hostRoot, "config", file);
+            if (!File.Exists(path)) continue;
+            try
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(path));
+                if (!doc.RootElement.TryGetProperty("Server", out var srv)
+                    || !srv.TryGetProperty("AdditionalGameChannels", out var channels)
+                    || channels.ValueKind != JsonValueKind.Object)
+                    continue;
+                foreach (var item in channels.EnumerateObject())
+                    if (item.Value.TryGetInt32(out int port) && port is > 0 and <= 65535)
+                        ports.Add(port);
+            }
+            catch { }
+        }
+        return ports.OrderBy(port => port).ToArray();
+    }
+
+    public static int ReadGamePort(string serverDirectory) => ReadPort(serverDirectory, "GamePort", 28019);
+
+    private static int ReadPort(string serverDirectory, string name, int fallback)
+    {
+        int port = fallback;
+        string hostRoot = HostRoot(serverDirectory);
+        foreach (string file in new[] { "server.json", "local.json" })
+        {
+            string path = Path.Combine(hostRoot, "config", file);
             if (!File.Exists(path)) continue;
             try
             {
                 using var doc = JsonDocument.Parse(File.ReadAllText(path));
                 if (doc.RootElement.TryGetProperty("Server", out var srv)
-                    && srv.TryGetProperty("ChannelPort", out var p)
+                    && srv.TryGetProperty(name, out var p)
                     && p.TryGetInt32(out int parsed)
                     && parsed is > 0 and <= 65535)
                 {
@@ -76,36 +131,47 @@ internal static class Local110ServerController
         catch { return false; }
     }
 
-    public static ServerStatus GetStatus(string root, string? configuredDirectory)
+    public static ServerStatus GetStatus(string launcherDirectory, string? configuredDirectory)
     {
-        string serverDir = ResolveServerDirectory(root, configuredDirectory);
+        string serverDir = ResolveServerDirectory(launcherDirectory, configuredDirectory);
+        int channel = string.IsNullOrWhiteSpace(serverDir) ? 28001 : ReadChannelPort(serverDir);
+        int game = string.IsNullOrWhiteSpace(serverDir) ? 28019 : ReadGamePort(serverDir);
         if (string.IsNullOrWhiteSpace(serverDir) || !IsValidServerPack(serverDir))
-            return new ServerStatus(false, serverDir, "", 28001, null, "未找到已构建的 110CN 服务端目录（dist/WinServer110-*）");
+            return new ServerStatus(false, serverDir, "", channel, game, null, "未找到登录器旁的 Server 单机服务端");
 
-        string gameDir = Path.Combine(serverDir, "game");
-        int port = ReadChannelPort(serverDir);
-        int? pid = FindOwnedProcessPid(Path.Combine(gameDir, "Serve100.Host.exe"));
-        bool listening = IsPortListening(port);
+        string gameDir = HostRoot(serverDir);
+        int? pid = FindGameHostPid(Path.Combine(gameDir, "Serve100.Host.exe"));
+        bool listening = IsPortListening(channel) && IsPortListening(game);
         bool running = pid is not null && listening;
         string summary = running
-            ? $"110CN 服务端运行中（PID {pid} · 端口 {port}）"
+            ? $"单机服务端运行中（PID {pid} · 频道 {channel} · 游戏 {game}）"
             : pid is not null
-                ? $"110CN 服务端启动中（PID {pid}）"
-                : "110CN 服务端未运行";
-        return new ServerStatus(running, serverDir, gameDir, port, pid, summary);
+                ? $"单机服务端启动中（PID {pid}）"
+                : "单机服务端未运行";
+        return new ServerStatus(running, serverDir, gameDir, channel, game, pid, summary);
     }
 
     public static async Task StartAsync(string serverDirectory, string? clientDirectory, Action<string> onStage, CancellationToken ct)
     {
         if (!IsValidServerPack(serverDirectory))
-            throw new InvalidOperationException("未找到有效的 110CN 服务端目录（缺少 game\\Serve100.Host.exe）。");
+            throw new InvalidOperationException("未找到单机服务端。请把服务端放在登录器同目录的 Server 文件夹。");
 
-        string gameDir = Path.Combine(serverDirectory, "game");
+        string gameDir = HostRoot(serverDirectory);
         string hostExe = Path.Combine(gameDir, "Serve100.Host.exe");
         int channelPort = ReadChannelPort(serverDirectory);
+        int gamePort = ReadGamePort(serverDirectory);
+        bool sqlite = IsSqlitePack(serverDirectory);
 
-        // 1. 按需拉起 MySQL（如果目录内自带 mysql 且 3306 未监听）
-        if (!IsPortListening(3306))
+        if (FindGameHostPid(hostExe) is null)
+        {
+            EnsurePortFree(channelPort, "频道");
+            EnsurePortFree(gamePort, "游戏");
+            foreach (int extra in ReadAdditionalPorts(serverDirectory))
+                EnsurePortFree(extra, "附加频道");
+        }
+
+        // 1. SQLite 单机不启动 MySQL。MySQL 包仍按需拉起自带实例。
+        if (!sqlite && !IsPortListening(3306))
         {
             string mysqlDir = Path.Combine(serverDirectory, "mysql");
             if (Directory.Exists(mysqlDir))
@@ -143,7 +209,7 @@ internal static class Local110ServerController
         }
 
         // 3. 拉起 Serve100.Host.exe（本地直连模式）
-        if (FindOwnedProcessPid(hostExe) is null || !IsPortListening(channelPort))
+        if (FindGameHostPid(hostExe) is null || !IsPortListening(channelPort) || !IsPortListening(gamePort))
         {
             onStage("正在启动 110CN 服务端，等待 FoundationReady…");
             string logDir = Path.Combine(serverDirectory, "runtime", "logs");
@@ -162,7 +228,8 @@ internal static class Local110ServerController
             hostPsi.ArgumentList.Add("--root");
             hostPsi.ArgumentList.Add(gameDir);
             ApplyPackEnvironment(hostPsi, serverDirectory);
-            hostPsi.Environment["S9A1_SERVER__CLIENT110BRIDGEENABLED"] = "true";
+            if (!sqlite)
+                hostPsi.Environment["S9A1_SERVER__CLIENT110BRIDGEENABLED"] = "true";
 
             var hostProcess = Process.Start(hostPsi) ?? throw new InvalidOperationException("无法启动 Serve100.Host.exe。");
             var readyTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -182,7 +249,7 @@ internal static class Local110ServerController
                 {
                     if (hostProcess.HasExited)
                         throw new InvalidOperationException($"Serve100.Host 提前退出（退出码 {hostProcess.ExitCode}），请查看 {errLog}。");
-                    if (IsPortListening(channelPort))
+                    if (IsPortListening(channelPort) && IsPortListening(gamePort))
                         break;
                     await Task.Delay(500, timeoutCts.Token);
                 }
@@ -194,7 +261,7 @@ internal static class Local110ServerController
         }
 
         await EnsureGatewayAsync(serverDirectory, onStage, ct);
-        onStage($"110CN 服务端已就绪（端口 {channelPort}）");
+        onStage($"单机服务端已就绪（频道 {channelPort} · 游戏 {gamePort}）");
     }
 
     public static async Task EnsureGatewayAsync(string serverDirectory, Action<string> onStage, CancellationToken ct)
@@ -228,9 +295,9 @@ internal static class Local110ServerController
     {
         if (!IsValidServerPack(serverDirectory)) return;
 
-        string gameDir = Path.Combine(serverDirectory, "game");
+        string gameDir = HostRoot(serverDirectory);
         string hostExe = Path.Combine(gameDir, "Serve100.Host.exe");
-        int? hostPid = FindOwnedProcessPid(hostExe);
+        int? hostPid = FindGameHostPid(hostExe);
 
         if (hostPid is not null)
         {
@@ -254,17 +321,121 @@ internal static class Local110ServerController
 
             for (int i = 0; i < 60; i++)
             {
-                if (FindOwnedProcessPid(hostExe) is null) break;
+                if (FindGameHostPid(hostExe) is null) break;
                 await Task.Delay(500, ct);
             }
 
-            KillOwnedProcesses(hostExe);
+            KillGameHost(hostExe);
         }
+
+        StopGmWeb(hostExe);
 
         string gatewayExe = Path.Combine(serverDirectory, "gateway", "HF100.CloudGateway.exe");
         if (File.Exists(gatewayExe)) KillOwnedProcesses(gatewayExe);
 
-        onStage("110CN 服务端已停止");
+        onStage("单机服务端已停止");
+    }
+
+    public static LaunchAdmission CreateStandaloneAdmission(string serverDirectory, string channelHost, string account)
+    {
+        if (string.IsNullOrWhiteSpace(channelHost)) channelHost = "127.0.0.1";
+        string keyPath = Path.Combine(HostRoot(serverDirectory), "config", "standalone-ticket.key");
+        if (!File.Exists(keyPath))
+            throw new InvalidOperationException("服务端尚未生成单机登录密钥，请先启动本地服务。");
+        byte[] key = ReadTunnelKey(File.ReadAllText(keyPath).Trim());
+        uint uin = StableUin(account);
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        return new LaunchAdmission(channelHost.Trim(), ReadChannelPort(serverDirectory), uin, CreateNativeTicket(key, uin, now, now.AddHours(6)));
+    }
+
+    private static uint StableUin(string account)
+    {
+        string name = string.IsNullOrWhiteSpace(account) ? "local" : account.Trim().ToLowerInvariant();
+        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(name));
+        uint uin = BitConverter.ToUInt32(hash, 0);
+        return uin == 0 ? 1u : uin;
+    }
+
+    private static void EnsurePortFree(int port, string role)
+    {
+        if (!IsPortListening(port)) return;
+        throw new InvalidOperationException($"{role}端口 {port} 已被其他程序占用。单机服务端使用与可部署端相同的端口，请先关闭占用该端口的程序。");
+    }
+
+    private static int? FindGameHostPid(string expectedExePath)
+    {
+        string full = Path.GetFullPath(expectedExePath);
+        string name = Path.GetFileNameWithoutExtension(full);
+        foreach (var proc in Process.GetProcessesByName(name))
+        {
+            try
+            {
+                if (proc.HasExited) continue;
+                if (proc.MainModule?.FileName is not string actual) continue;
+                if (!Path.GetFullPath(actual).Equals(full, StringComparison.OrdinalIgnoreCase)) continue;
+                string command = ReadCommandLine(proc.Id);
+                if (command.Contains("--gm-web", StringComparison.OrdinalIgnoreCase)) continue;
+                if (command.Contains("--request-stop", StringComparison.OrdinalIgnoreCase)) continue;
+                return proc.Id;
+            }
+            catch { }
+            finally { proc.Dispose(); }
+        }
+        return null;
+    }
+
+    private static void StopGmWeb(string expectedExePath)
+    {
+        string full = Path.GetFullPath(expectedExePath);
+        string name = Path.GetFileNameWithoutExtension(full);
+        foreach (var proc in Process.GetProcessesByName(name))
+        {
+            try
+            {
+                if (proc.HasExited) continue;
+                if (proc.MainModule?.FileName is not string actual) continue;
+                if (!Path.GetFullPath(actual).Equals(full, StringComparison.OrdinalIgnoreCase)) continue;
+                if (!ReadCommandLine(proc.Id).Contains("--gm-web", StringComparison.OrdinalIgnoreCase)) continue;
+                proc.Kill(entireProcessTree: true);
+                proc.WaitForExit(5000);
+            }
+            catch { }
+            finally { proc.Dispose(); }
+        }
+    }
+
+    private static void KillGameHost(string expectedExePath)
+    {
+        string full = Path.GetFullPath(expectedExePath);
+        string name = Path.GetFileNameWithoutExtension(full);
+        foreach (var proc in Process.GetProcessesByName(name))
+        {
+            try
+            {
+                if (proc.HasExited) continue;
+                if (proc.MainModule?.FileName is not string actual) continue;
+                if (!Path.GetFullPath(actual).Equals(full, StringComparison.OrdinalIgnoreCase)) continue;
+                string command = ReadCommandLine(proc.Id);
+                if (command.Contains("--gm-web", StringComparison.OrdinalIgnoreCase)) continue;
+                proc.Kill(entireProcessTree: true);
+                proc.WaitForExit(5000);
+            }
+            catch { }
+            finally { proc.Dispose(); }
+        }
+    }
+
+    private static string ReadCommandLine(int pid)
+    {
+        try
+        {
+            using var searcher = new System.Management.ManagementObjectSearcher(
+                "SELECT CommandLine FROM Win32_Process WHERE ProcessId=" + pid.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            foreach (var item in searcher.Get())
+                return item["CommandLine"]?.ToString() ?? "";
+        }
+        catch { }
+        return "";
     }
 
     private static int? FindOwnedProcessPid(string expectedExePath)

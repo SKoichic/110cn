@@ -158,11 +158,15 @@ public sealed class TcpServer : IAsyncDisposable
         AdventureDirectory=adventureDirectory;
         _cloudAdmission=cloudAdmission;
         bool hasDirectAdmission=cloudDirectAdmission is not null||client110DirectAdmission is not null;
-        if(options.CloudDirectEnabled!=hasDirectAdmission
+        bool standaloneNative=options.StandaloneNativeEntry&&!options.CloudDirectEnabled&&client110DirectAdmission is not null
+            &&cloudDirectAdmission is null&&cloudAdmission is null&&options.Client110BridgeEnabled;
+        if(options.StandaloneNativeEntry&&!standaloneNative)
+            throw new InvalidOperationException("Standalone native entry requires exclusive loopback 110CN ticket admission.");
+        if(!standaloneNative&&(options.CloudDirectEnabled!=hasDirectAdmission
             ||(cloudAdmission is not null&&hasDirectAdmission)
             ||(cloudDirectAdmission is not null&&client110DirectAdmission is not null)
             ||(client110DirectAdmission is not null&&!options.Client110BridgeEnabled)
-            ||(cloudDirectAdmission is not null&&options.Client110BridgeEnabled))
+            ||(cloudDirectAdmission is not null&&options.Client110BridgeEnabled)))
             throw new InvalidOperationException("Direct cloud listeners require exclusive matching admission and explicit direct configuration");
         _cloudDirectAdmission=cloudDirectAdmission;
         _client110DirectAdmission=client110DirectAdmission;
@@ -741,7 +745,7 @@ public sealed class TcpServer : IAsyncDisposable
                 else if(_server._client110DirectAdmission is {} direct110 && _kind==TransportKind.Game)
                 {
                     var admitted=await direct110.AuthenticateAsync(_socket,_frames,_channelId,_server._udpIdentify?.Endpoint,_server._options.MaximumFrameBytes,_closed.Token);
-                    _authenticatedAccount=admitted.Account;
+                    _authenticatedAccount=_server._options.StandaloneNativeEntry?LocalAccountSnapshot.LocalAccount:admitted.Account;
                     _client110Crypto=admitted.Crypto;
                     _n1PreSent=true;
                     PeerAddress=admitted.PeerAddress;

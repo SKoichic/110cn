@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Text;
 using System.Text.Json;
 
 namespace S9A1.LauncherUI;
@@ -8,17 +10,23 @@ internal sealed partial class LauncherForm
     private Local110ClientLauncher.LaunchHandle? active110Launch;
     private DateTime launchHoldUntilUtc;
     private bool closingForLaunchHold;
-    private Local110ServerController.ServerStatus server110Status = new(false, "", "", 28001, null, "尚未探测服务端");
+    private Local110ServerController.ServerStatus server110Status = new(false, "", "", 28001, 28019, null, "尚未探测服务端");
+    private string connectHost = "127.0.0.1";
+    private string connectAccount = "local";
+    private string? lastDiagnosticPath;
+    private string diagnosticError = "";
+    private Process? gmWebProcess;
 
     private void Refresh110Status()
     {
-        server110Status = Local110ServerController.GetStatus(root, serverPackDir);
+        server110Status = Local110ServerController.GetStatus(AppContext.BaseDirectory, serverPackDir);
         bool actualServer = server110Status.Running;
         bool actualGame = Local110ClientLauncher.IsClientRunning(client);
         bool changed = actualServer != serverUp || (!busy && actualGame != gameRunning);
         serverUp = actualServer;
         if (!busy) gameRunning = actualGame;
         if (changed) { SendState(); SendPanelState(); }
+        PushServerLogs();
     }
 
     private async Task SetServer110Async(bool start)
@@ -31,7 +39,7 @@ internal sealed partial class LauncherForm
         string dir = server110Status.ServerDirectory;
         if (!Local110ServerController.IsValidServerPack(dir))
         {
-            Toast("未找到 110CN 服务端目录（dist/WinServer110-*），请在系统设置中选择。");
+            Toast("未找到单机服务端。默认目录是登录器同目录的 Server 文件夹。");
             return;
         }
 
@@ -74,6 +82,11 @@ internal sealed partial class LauncherForm
     private async Task Launch110GameAsync()
     {
         if (busy) return;
+        if (Local110ClientLauncher.IsClientRunning(client))
+        {
+            Stop110Game();
+            return;
+        }
         if (string.IsNullOrWhiteSpace(client) || !File.Exists(Path.Combine(client, "DNF.exe")))
         {
             Toast("请先选择包含 DNF.exe 的 110CN 客户端目录。");
@@ -91,7 +104,7 @@ internal sealed partial class LauncherForm
         string dir = server110Status.ServerDirectory;
         if (!Local110ServerController.IsValidServerPack(dir))
         {
-            Toast("未找到 110CN 服务端目录（dist/WinServer110-*），请先在系统设置中指定。");
+            Toast("未找到单机服务端。默认目录是登录器同目录的 Server 文件夹。");
             return;
         }
 
@@ -124,9 +137,10 @@ internal sealed partial class LauncherForm
                 if (!IsDisposed && IsHandleCreated) BeginInvoke(() => { stage = s; SendState(); });
             }, CancellationToken.None);
 
-            // 3. 有本地网关时先注册或登录，用签发的 UIN / 票据 / 频道地址启动；否则走本机直连票据
+            // 3. 单机 SQLite 用本机票据；只有带网关的可部署包才走注册登录。端口都从服务端配置读取。
             Local110ServerController.LaunchAdmission admission;
-            if (Local110GatewaySession.TryReadEndpoint(dir, out var endpoint)
+            if (!Local110ServerController.IsSqlitePack(dir)
+                && Local110GatewaySession.TryReadEndpoint(dir, out var endpoint)
                 && File.Exists(Path.Combine(dir, "gateway", "HF100.CloudGateway.exe")))
             {
                 admission = await Local110GatewaySession.RegisterOrLoginAndLaunchAsync(endpoint, s =>
@@ -134,9 +148,17 @@ internal sealed partial class LauncherForm
                     if (!IsDisposed && IsHandleCreated) BeginInvoke(() => { stage = s; SendState(); });
                 }, CancellationToken.None);
             }
+            else if (Local110ServerController.IsSqlitePack(dir))
+            {
+                stage = $"正在用账号 {connectAccount} 签发单机登录票据…";
+                SendState();
+                admission = Local110ServerController.CreateStandaloneAdmission(dir, connectHost, connectAccount);
+            }
             else
             {
                 admission = Local110ServerController.CreateLaunchAdmission(dir);
+                if (!string.IsNullOrWhiteSpace(connectHost))
+                    admission = admission with { ChannelHost = connectHost };
             }
 
             stage = $"正在通过 TCLS 共享内存启动 110CN 客户端（{admission.ChannelHost}:{admission.ChannelPort}）…";
@@ -269,20 +291,292 @@ internal sealed partial class LauncherForm
     {
         using var dialog = new FolderBrowserDialog
         {
-            Description = "选择 110CN 服务端目录（包含 game\\Serve100.Host.exe）",
+            Description = "选择单机服务端目录（包含 Serve100.Host.exe 或 game\\Serve100.Host.exe）",
             UseDescriptionForTitle = true,
             SelectedPath = Directory.Exists(server110Status.ServerDirectory) ? server110Status.ServerDirectory : root
         };
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
         if (!Local110ServerController.IsValidServerPack(dialog.SelectedPath))
         {
-            Toast("所选目录缺少 game\\Serve100.Host.exe，请选择有效的 110CN 服务端目录。");
+            Toast("所选目录缺少 Serve100.Host.exe，请选择单机服务端目录。");
             return;
         }
         serverPackDir = dialog.SelectedPath;
         SaveSettings();
         Refresh110Status();
         SendState();
-        Toast("已更新 110CN 服务端目录。");
+        Toast("已更新单机服务端目录。");
+    }
+
+    private void SaveConnect(JsonElement message)
+    {
+        string host = Read(message, "host").Trim();
+        string account = Read(message, "account").Trim();
+        if (!System.Net.IPAddress.TryParse(host, out var ip) || ip.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork)
+        {
+            Toast("连接地址需要是 IPv4，例如 127.0.0.1。");
+            return;
+        }
+        if (account.Length is < 1 or > 32)
+        {
+            Toast("账号长度需要在 1 到 32 个字符之间。");
+            return;
+        }
+        connectHost = host;
+        connectAccount = account;
+        SaveSettings();
+        SendState();
+        Toast("已保存连接地址和账号。切换服务端时只需改这两项。");
+    }
+
+    private string StandaloneSavePath()
+    {
+        string hostRoot = server110Status.GameDirectory;
+        if (string.IsNullOrWhiteSpace(hostRoot)) return "";
+        string relative = "saves/standalone.sqlite";
+        foreach (string name in new[] { "local.json", "server.json" })
+        {
+            string path = Path.Combine(hostRoot, "config", name);
+            if (!File.Exists(path)) continue;
+            try
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(path));
+                if (doc.RootElement.TryGetProperty("Storage", out var storage)
+                    && storage.TryGetProperty("Sqlite", out var sqlite)
+                    && sqlite.TryGetProperty("Path", out var value)
+                    && value.GetString() is { Length: > 0 } configured)
+                    relative = configured;
+            }
+            catch { }
+        }
+        return Path.GetFullPath(Path.Combine(hostRoot, relative));
+    }
+
+    private object StandaloneSavesView()
+    {
+        string save = StandaloneSavePath();
+        string folder = string.IsNullOrWhiteSpace(save) ? "" : Path.GetDirectoryName(save)!;
+        string backups = string.IsNullOrWhiteSpace(folder) ? "" : Path.Combine(folder, "backups");
+        var rows = new List<object>();
+        if (Directory.Exists(backups))
+        {
+            foreach (string file in Directory.GetFiles(backups, "*.sqlite").OrderByDescending(File.GetLastWriteTimeUtc))
+            {
+                var info = new FileInfo(file);
+                rows.Add(new
+                {
+                    file,
+                    name = info.Name,
+                    time = info.LastWriteTime.ToString("yyyy-MM-dd HH:mm"),
+                    size = info.Length < 1024 * 1024 ? $"{info.Length / 1024.0:0.0} KB" : $"{info.Length / 1024.0 / 1024.0:0.0} MB"
+                });
+            }
+        }
+        bool idle = !busy && !serverChanging && !gameRunning && !serverUp;
+        bool hasSave = save.Length > 0 && File.Exists(save);
+        return new
+        {
+            account = connectAccount,
+            summary = "单机 SQLite 存档",
+            path = hasSave ? save : "尚未生成存档，启动服务端后会自动建库",
+            canBackup = idle && hasSave,
+            canRestore = idle && rows.Count > 0,
+            canOpen = folder.Length > 0,
+            rows
+        };
+    }
+
+    private void BackupStandaloneSave()
+    {
+        Refresh110Status();
+        if (serverUp || gameRunning) { Toast("请先关闭游戏和本地服务，再备份存档。"); return; }
+        string save = StandaloneSavePath();
+        if (!File.Exists(save)) { Toast("还没有可备份的存档。"); return; }
+        string backups = Path.Combine(Path.GetDirectoryName(save)!, "backups");
+        Directory.CreateDirectory(backups);
+        string target = Path.Combine(backups, "standalone-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".sqlite");
+        File.Copy(save, target, overwrite: false);
+        CopySaveSidecar(save, target);
+        SendState();
+        Toast("已备份存档：" + Path.GetFileName(target));
+    }
+
+    private void RestoreStandaloneSave(string file)
+    {
+        Refresh110Status();
+        if (serverUp || gameRunning) { Toast("请先关闭游戏和本地服务，再恢复存档。"); return; }
+        string save = StandaloneSavePath();
+        if (string.IsNullOrWhiteSpace(file) || !File.Exists(file))
+        {
+            ImportStandaloneSave();
+            return;
+        }
+        string backups = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(save)!, "backups"));
+        string chosen = Path.GetFullPath(file);
+        if (!chosen.StartsWith(backups + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        {
+            Toast("只能恢复本机备份目录里的存档。");
+            return;
+        }
+        if (MessageBox.Show(this, "将用所选备份覆盖当前单机存档。", "恢复存档", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK)
+            return;
+        Directory.CreateDirectory(Path.GetDirectoryName(save)!);
+        if (File.Exists(save))
+        {
+            string keep = Path.Combine(backups, "before-restore-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".sqlite");
+            File.Copy(save, keep, overwrite: false);
+            CopySaveSidecar(save, keep);
+        }
+        File.Copy(chosen, save, overwrite: true);
+        RestoreSaveSidecar(chosen, save);
+        SendState();
+        Toast("已恢复存档。");
+    }
+
+    private void ImportStandaloneSave()
+    {
+        Refresh110Status();
+        if (serverUp || gameRunning) { Toast("请先关闭游戏和本地服务，再更换存档。"); return; }
+        using var dialog = new OpenFileDialog { Title = "选择要沿用的单机存档", Filter = "SQLite 存档 (*.sqlite)|*.sqlite|所有文件|*.*", CheckFileExists = true };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        string save = StandaloneSavePath();
+        Directory.CreateDirectory(Path.GetDirectoryName(save)!);
+        if (File.Exists(save)) BackupStandaloneSave();
+        File.Copy(dialog.FileName, save, overwrite: true);
+        RestoreSaveSidecar(dialog.FileName, save);
+        SendState();
+        Toast("已载入所选存档。");
+    }
+
+    private void OpenStandaloneSaveFolder()
+    {
+        string save = StandaloneSavePath();
+        if (string.IsNullOrWhiteSpace(save)) { Toast("尚未找到单机服务端。"); return; }
+        OpenFolder(Path.GetDirectoryName(save)!);
+    }
+
+    private static void CopySaveSidecar(string source, string target)
+    {
+        foreach (string suffix in new[] { "-wal", "-shm" })
+        {
+            string from = source + suffix;
+            if (File.Exists(from)) File.Copy(from, target + suffix, overwrite: true);
+        }
+    }
+
+    private static void RestoreSaveSidecar(string source, string target)
+    {
+        foreach (string suffix in new[] { "-wal", "-shm" })
+        {
+            string dest = target + suffix;
+            string from = source + suffix;
+            if (File.Exists(from)) File.Copy(from, dest, overwrite: true);
+            else if (File.Exists(dest)) File.Delete(dest);
+        }
+    }
+
+    private long logOffset;
+    private string logPath = "";
+
+    private void PushServerLogs()
+    {
+        if (view.CoreWebView2 is null) return;
+        string dir = server110Status.ServerDirectory;
+        if (string.IsNullOrWhiteSpace(dir)) return;
+        string next = Path.Combine(dir, "runtime", "logs", "host.out.log");
+        if (!string.Equals(logPath, next, StringComparison.OrdinalIgnoreCase))
+        {
+            logPath = next;
+            logOffset = 0;
+            Send(new { type = "output", reset = true, lines = Array.Empty<object>() });
+            Send(new { type = "events", reset = true, items = Array.Empty<object>() });
+        }
+        if (!File.Exists(logPath)) return;
+        try
+        {
+            using var stream = new FileStream(logPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            if (stream.Length < logOffset) logOffset = 0;
+            stream.Seek(logOffset, SeekOrigin.Begin);
+            using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, bufferSize: 4096, leaveOpen: true);
+            var lines = new List<object>();
+            var events = new List<object>();
+            while (reader.ReadLine() is string line)
+            {
+                string time = DateTime.Now.ToString("HH:mm:ss");
+                string level = line.Contains("error", StringComparison.OrdinalIgnoreCase) || line.Contains("Exception", StringComparison.OrdinalIgnoreCase) ? "error"
+                    : line.Contains("warn", StringComparison.OrdinalIgnoreCase) ? "warn" : "info";
+                lines.Add(new { t = time, s = "本地服务", k = level == "error" ? "error" : "info", x = line });
+                events.Add(new { t = time, lv = level, src = "本地服务", kind = "server", msg = line });
+            }
+            logOffset = stream.Position;
+            if (lines.Count == 0) return;
+            Send(new { type = "output", lines });
+            Send(new { type = "events", items = events });
+        }
+        catch { }
+    }
+
+    private void ExportStandaloneDiagnostics()
+    {
+        string dir = server110Status.GameDirectory;
+        if (string.IsNullOrWhiteSpace(dir)) { Toast("尚未找到单机服务端。"); return; }
+        string logs = Path.Combine(dir, "runtime", "logs");
+        string output = Path.Combine(dir, "runtime", "diagnostics");
+        Directory.CreateDirectory(output);
+        string zip = Path.Combine(output, "launcher-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".zip");
+        if (Directory.Exists(logs))
+            System.IO.Compression.ZipFile.CreateFromDirectory(logs, zip);
+        else
+            Toast("还没有服务端日志。");
+        lastDiagnosticPath = File.Exists(zip) ? zip : null;
+        diagnosticError = File.Exists(zip) ? "" : "诊断导出失败。";
+        SendState();
+        Toast(File.Exists(zip) ? "诊断已导出：" + zip : diagnosticError);
+    }
+
+    private void OpenDiagnosticFolder()
+    {
+        string dir = string.IsNullOrWhiteSpace(lastDiagnosticPath)
+            ? Path.Combine(server110Status.GameDirectory, "runtime", "diagnostics")
+            : Path.GetDirectoryName(lastDiagnosticPath)!;
+        if (string.IsNullOrWhiteSpace(dir)) { Toast("还没有诊断文件。"); return; }
+        OpenFolder(dir);
+    }
+
+    private async Task OpenStandaloneGmAsync()
+    {
+        Refresh110Status();
+        if (!serverUp)
+        {
+            Toast("请先启动本地服务，再打开 GM 控制台。");
+            return;
+        }
+        string hostRoot = server110Status.GameDirectory;
+        string exe = Path.Combine(hostRoot, "Serve100.Host.exe");
+        if (!Local110ServerController.IsPortListening(17871))
+        {
+            var start = new ProcessStartInfo(exe)
+            {
+                WorkingDirectory = hostRoot,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            start.ArgumentList.Add("--gm-web");
+            start.ArgumentList.Add("--root");
+            start.ArgumentList.Add(hostRoot);
+            start.ArgumentList.Add("--port");
+            start.ArgumentList.Add("17871");
+            gmWebProcess = Process.Start(start);
+            for (int i = 0; i < 40 && !Local110ServerController.IsPortListening(17871); i++)
+                await Task.Delay(250);
+        }
+        if (!Local110ServerController.IsPortListening(17871))
+        {
+            Toast("GM 控制台没有启动。");
+            return;
+        }
+        Process.Start(new ProcessStartInfo("http://127.0.0.1:17871/") { UseShellExecute = true });
+        if (Local110ServerController.IsSqlitePack(server110Status.ServerDirectory))
+            Toast("已打开 GM 页面。单机 SQLite 目前不能发放物品，页面会显示存储不可用。");
     }
 }

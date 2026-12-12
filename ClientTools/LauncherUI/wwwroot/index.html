@@ -113,7 +113,7 @@
   </section>
 
   <footer class="author-credit" id="author-credit">110CN 本地登录器</footer>
-      <button class="disclaimer" id="disclaimer" data-open="help">选择客户端后开始游戏。已注册账号会直接登录，服务端未启动时会自动拉起</button>
+      <button class="disclaimer" id="disclaimer" data-open="help">选择客户端后开始游戏。单机服务端未启动时会自动拉起，再次点击可关闭游戏</button>
   <div id="toast" role="status" hidden></div>
 
   <div id="modal-layer" hidden>
@@ -196,6 +196,20 @@
             <div class="form-grid" data-player-only hidden>
               <label for="selected-client">客户端</label><input id="selected-client" readonly placeholder="选择客户端"><button class="panel-button" data-action="choose-client">选择</button>
             </div>
+            <div class="setting-card">
+              <div class="setting-stack">
+                <strong>单机服务端</strong>
+                <p class="path-value" id="standalone-server">登录器同目录的 Server 文件夹</p>
+                <p class="panel-hint" id="standalone-endpoint"></p>
+              </div>
+              <button class="panel-button" data-action="browse-server">选择</button>
+            </div>
+            <div class="form-grid">
+              <label for="connect-host">连接地址</label><input id="connect-host" placeholder="127.0.0.1">
+              <label for="connect-account">账号</label><input id="connect-account" placeholder="local">
+            </div>
+            <div class="panel-actions"><button class="panel-button red" id="save-connect">保存连接</button></div>
+            <p class="panel-hint">客户端保持同一套。切换服务端时只改连接地址和账号。频道端口和游戏端口跟随当前服务端配置，并与可部署端一致。</p>
             <div class="form-grid" data-dev-only hidden>
               <label for="f-ClientDirectory">客户端</label><input id="f-ClientDirectory" data-field="ClientDirectory"><button class="panel-button" data-browse="ClientDirectory" data-kind="folder">选择</button>
               <label for="f-ExternalLauncherPath">启动组件</label><input id="f-ExternalLauncherPath" data-field="ExternalLauncherPath"><button class="panel-button" data-browse="ExternalLauncherPath" data-kind="exe">选择</button>
@@ -256,7 +270,7 @@
             <div class="update-progress" id="update-progress" hidden><i id="update-progress-bar"></i></div>
             <pre class="update-notes" id="update-notes" hidden></pre>
             <div class="panel-actions"><button class="panel-button" data-action="update-check" id="update-check">检查更新</button><button class="panel-button red" data-action="update-download" id="update-download" hidden>下载更新</button><button class="gold-button" data-action="update-apply" id="update-apply" hidden>立即更新</button></div>
-            <p class="panel-hint">这是本地登录器，不检查在线更新。更换服务端请直接替换 WinServer110 目录后重新启动。</p>
+            <p class="panel-hint">这是本地登录器，不检查在线更新。单机服务端默认使用登录器同目录的 Server 文件夹。</p>
           </section>
           <section data-page="about" hidden>
             <div class="about-brand"><img src="assets/dnf-logo.png" alt="地下城与勇士"><h3>地下城与勇士 · 110 级本地登录器</h3><p id="about-version"></p><p>零注入 TCLS 直连</p></div>
@@ -264,7 +278,7 @@
               <div class="setting-stack">
                 <strong>本机目录</strong>
                 <p class="path-value" id="about-config"></p>
-                <p class="panel-hint">界面布局参考 100 级登录器。开始游戏会准备本地服务端；已有账号直接登录，否则先注册，再用网关票据按 TCLS 共享内存启动客户端。DLL 插件与宽屏补图尚未接入。</p>
+                <p class="panel-hint">控制面板按 100 级登录器提供单机端操作。开始游戏会拉起同目录 Server 中的单机服务端，并按 TCLS 共享内存启动客户端。切换服务端时只改连接地址和账号。DLL 插件与宽屏补图尚未接入。</p>
               </div>
             </div>
             <div class="setting-card" data-dev-only hidden><div class="setting-stack"><strong>设置文件</strong><p class="path-value" id="about-config-dev"></p></div></div>
@@ -280,7 +294,7 @@
       <h2 id="help-title">使用帮助</h2>
       <ol class="help-steps">
         <li><strong>选择客户端</strong><span>选择包含 DNF.exe 的 110CN 客户端目录。</span></li>
-        <li><strong>开始游戏</strong><span>未启动的本地服务端和网关会自动拉起。本机已有账号时直接登录，否则先注册再登录。</span></li>
+        <li><strong>开始游戏</strong><span>未启动的单机服务端会自动拉起。游戏运行后，同一按钮变为关闭游戏。快捷工具里可以单独启停本地服务、备份存档和打开 GM 页面。</span></li>
         <li><strong>MOD</strong><span>把扩展包放到客户端 extend\&lt;包名&gt;\npk\image\ 后，在 MOD 管理里应用。</span></li>
       </ol>
       <div class="panel-actions"><button class="gold-button" data-close>知道了</button></div>
@@ -298,5 +312,6 @@
   <i data-resize="top-left"></i><i data-resize="top-right"></i><i data-resize="bottom-left"></i><i data-resize="bottom-right"></i>
 </div>
 <script src="resize.js" defer></script>
+<script src="standalone-panel.js" defer></script>
 </body>
 </html>

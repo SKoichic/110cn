@@ -333,11 +333,17 @@ public static partial class Program
                             monsterCatalog is null ? null : monsterCatalog.IsNamedMonster);
                     }
                 }
-                else if (host.Services.GetService<Client110SkinStorageCatalog>() is { } sqliteSkinCatalog)
+                else if (host.Services.GetService<SqliteLocalStorage>() is { } sqliteStorage)
                 {
-                    sqliteSkinCatalog.Prepare();
-                    if (host.Services.GetService<IClient110SkinStorageStore>() is { } sqliteSkinStore)
-                        LocalActorProjection.Client110RosterWeaponSkinsResolver = sqliteSkinStore.ReadRosterWeaponSkinsAsync;
+                    // 单机只绑定真正实现了的目录：冒险图鉴和装备图鉴走同一份 PVF 目录。
+                    if (advCollection is not null)
+                        sqliteStorage.InitializeClient110AdventureCollection(advCollection, client110InitTemplates!.Get);
+                    if (host.Services.GetService<Client110SkinStorageCatalog>() is { } sqliteSkinCatalog)
+                    {
+                        sqliteSkinCatalog.Prepare();
+                        if (host.Services.GetService<IClient110SkinStorageStore>() is { } sqliteSkinStore)
+                            LocalActorProjection.Client110RosterWeaponSkinsResolver = sqliteSkinStore.ReadRosterWeaponSkinsAsync;
+                    }
                 }
                 await host.StartAsync();
                 if(gameplay.LocalAccountEnabled)

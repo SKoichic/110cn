@@ -183,10 +183,8 @@ public sealed class SqliteLocalStorage(string path,ILocalAssetCarryPolicy? carry
         => Task.FromResult(new Client110AchievementProjection(0, [], []));
     public ValueTask<IPreparedCommandEffect> PrepareClient110AchievementProjectionAsync(LocalAccountSnapshot account, Client110AchievementProjectCommand request, CancellationToken token)
         => throw Unavailable("成就投影");
-    public Task<Client110AdventureCollectionState> ReadAdventureCollectionAsync(LocalAccountSnapshot expected, CancellationToken token)
-        => Task.FromResult(Client110AdventureCollectionState.Empty);
-    public ValueTask<IPreparedCommandEffect> PrepareAdventureCollectionRegisterAsync(LocalAccountSnapshot expected, Client110AdventureCollectionRegisterCommand request, CancellationToken token)
-        => throw new LocalAdventureCollectionRefusal(3, "单机存档暂不支持冒险图鉴");
+
+
     public Task<Client110MonsterCollectionState> ReadMonsterCollectionAsync(LocalAccountSnapshot expected, CancellationToken token)
         => Task.FromResult(Client110MonsterCollectionState.Empty);
     public ValueTask<IPreparedCommandEffect> PrepareMonsterCollectionConvertAsync(LocalAccountSnapshot expected, Client110MonsterCollectionConvertCommand request, CancellationToken token)

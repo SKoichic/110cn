@@ -22,9 +22,16 @@ public sealed class LocalAradRuntimeExecutor(ILocalAradStore store,ILocalAssetsS
         CommandEffect Fail(ushort error)=>new("LocalAradRuntime",new LocalAradRuntimeOutcome(error,account));
         var run=context.Snapshot.Get<LocalDungeonState>();
         if(!LocalEntryRules.Owns(account,context.SessionId)||account.Selected is not {} character
-            ||account.Adventure.Name==null||account.AdventureEconomy is not {} shop
-            ||!LocalAradDailyRules.CanUseAradInLobby(account,context.Snapshot)
-            ||run?.Current(account)==true&&run.Phase!=LocalDungeonPhase.Idle)return Fail(3);
+            ||account.Adventure.Name==null||account.AdventureEconomy is not {} shop)return Fail(3);
+        if(run?.Current(account)==true&&run.Phase!=LocalDungeonPhase.Idle)
+        {
+            // 副本里打开冒险团只是查看：返回当前状态，避免客户端把错误码 3 弹成“玩家不存在”。
+            var dungeonAssets=await assets.ReadAssetsAsync(account,token);
+            var dungeonRoster=roster.Freeze(account);
+            return new("LocalAradRuntime",new LocalAradRuntimeOutcome(0,account,dungeonAssets,
+                dungeonRoster.Build(account,account.Adventure.Arad),null));
+        }
+        if(!LocalAradDailyRules.CanUseAradInLobby(account,context.Snapshot))return Fail(3);
         if(catalog.Regions.Count==0||economy.GradeWeights.IsEmpty||conquest.Zones.Count==0)return Fail(3);
         var before=await assets.ReadAssetsAsync(account,token);
         try

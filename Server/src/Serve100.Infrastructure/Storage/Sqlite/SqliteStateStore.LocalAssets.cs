@@ -262,7 +262,8 @@ public partial class SqliteStateStore : ILocalAssetsStore, ILocalAradStore, ILoc
         LocalEmblemUpgradePlan? emblemUpgrade=null,LocalContractGrantProof? contractGrant=null,LocalTutorialCompletionPlan? tutorial=null,LocalAradMutation? arad=null,
         LocalPetEvolutionPlan? petEvolution=null,LocalChannelTownScene? townScene=null,LocalDamageFontPlan? damageFont=null,
         LocalBattlePassExperienceItemPlan? battlePassExperienceItem=null,bool allowPetArtifactDisassembly=false,
-        LocalDungeonState? rentalClear=null,ILocalWeaponRentalCatalog? rentalCatalog=null,LocalWeaponRentalPlan? rental=null)
+        LocalDungeonState? rentalClear=null,ILocalWeaponRentalCatalog? rentalCatalog=null,LocalWeaponRentalPlan? rental=null,
+        Func<SqliteConnection,SqliteTransaction,CancellationToken,Task>? extraWrite=null)
     {
         LocalAssetsRules.Validate(before,expected);
         townScene?.RequireTown(expected);
@@ -395,7 +396,9 @@ public partial class SqliteStateStore : ILocalAssetsStore, ILocalAradStore, ILoc
             && LocalItemRules.SameProfile(nextCharacter.Gameplay,expected.Selected.Gameplay) && playerMail is null
             && (arad is null||expected.Adventure.Same(arad.Adventure))
             && (rentalClear is null||next.RentalPoints==before.RentalPoints)
-            && LocalTownRules.Point(nextCharacter)==LocalTownRules.Point(expected.Selected)&&progressProof is null;
+            && LocalTownRules.Point(nextCharacter)==LocalTownRules.Point(expected.Selected)&&progressProof is null
+            // 有附带写入（例如冒险图鉴 JSON）时不能走“无变化提前返回”，否则那次状态不会落库。
+            && extraWrite is null;
         SqliteConnection? db=null;SqliteTransaction? transaction=null;
         try
         {
@@ -613,6 +616,8 @@ public partial class SqliteStateStore : ILocalAssetsStore, ILocalAradStore, ILoc
             }
             await SavePremium(db,transaction,before,materialized,token);
             await AppendFateExchange(db,transaction,before,next,materialized,token);
+            // 需要在同一次事务里落库的非资产状态（如 110CN 冒险图鉴 JSON）在这里写入。
+            if(extraWrite is not null)await extraWrite(db,transaction,token);
             var saved=await ReadLocalSnapshot(db,transaction,token);var savedAssets=await ReadAssets(db,transaction,saved,token);
             _=await ReadGlobalAssetIdentityIndex(db,transaction,saved,token);
             LocalAssetsRules.Validate(savedAssets,saved);

@@ -520,13 +520,14 @@ AdventureEconomyReady Offers=36 MaximumLevel=50 ClientUI=NOT_OBSERVED
 
 ### 0.1.3 单机包
 
-`J:\DNF\WinServer110-SQLite-0.1.3\` 与同名 zip，结构同 0.1.2：验收版登录器（0.1.3）+ 干净 `Server\`（空 `saves`、无 `runtime`、不内置 PVF 副本）+ `版本说明.txt`。服务端程序集未改。
+`J:\DNF\WinServer110-SQLite-0.1.3\` 与同名 zip，结构同 0.1.2：验收版登录器（0.1.3）+ 干净 `Server\`（空 `saves`、无 `runtime`、不内置 PVF 副本）+ `版本说明.txt`。服务端程序集未改。包目录约 201.8 MB，zip 约 113.6 MB（365 项）。
 
 ### 本轮验证
 
 - 登录器 Release 构建 0 警告 0 错误。
 - 页面确认流程：截图确认叠加、取消恢复、未选中删除无反应、选中删除成功，均无系统对话框。
 - 服务端源码未改，本轮未重启服务端。
+- 运行时目录更新为 0.1.3 新构建（64,850,462 字节，SHA256 `44978535…16FACA8B`，产品版本 `0.1.3+91462a3`）；0.1.3 包内登录器与运行目录同一文件。
 
 ### 待验收
 

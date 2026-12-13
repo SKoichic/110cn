@@ -17,9 +17,12 @@ internal static partial class StandaloneSaveBackup
     internal const string BackupPrefix = "DNFLocalServer-";
     internal const string BackupSuffix = ".sqlite3.backup";
     internal const string TempBackupSuffix = ".sqlite3.temp.backup";
-    private const string TimeFormat = "yyMMddHHmmss";
+    private const string TimeFormat = "yyyyMMddHHmmss";
+    /// <summary>旧版本用两位年份命名，列表还要能识别已有备份。</summary>
+    private const string LegacyTimeFormat = "yyMMddHHmmss";
+    private static readonly string[] TimeFormats = [TimeFormat, LegacyTimeFormat];
 
-    [GeneratedRegex(@"^DNFLocalServer-(\d{12})\.sqlite3(?:\.temp)?\.backup$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^DNFLocalServer-(\d{12}|\d{14})\.sqlite3(?:\.temp)?\.backup$", RegexOptions.IgnoreCase)]
     private static partial Regex BackupName();
 
     internal static string FolderFor(string savePath) => Path.GetDirectoryName(Path.GetFullPath(savePath))!;
@@ -42,18 +45,23 @@ internal static partial class StandaloneSaveBackup
     internal static FileInfo[] ListTempBackups(string savePath)
         => ListByPattern(FolderFor(savePath), TempName(), "*.backup");
 
-    [GeneratedRegex(@"^DNFLocalServer-(\d{12})\.sqlite3\.backup$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^DNFLocalServer-(\d{12}|\d{14})\.sqlite3\.backup$", RegexOptions.IgnoreCase)]
     private static partial Regex RegularName();
 
-    [GeneratedRegex(@"^DNFLocalServer-(\d{12})\.sqlite3\.temp\.backup$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^DNFLocalServer-(\d{12}|\d{14})\.sqlite3\.temp\.backup$", RegexOptions.IgnoreCase)]
     private static partial Regex TempName();
 
     private static FileInfo[] ListByPattern(string folder, Regex pattern, string searchPattern)
     {
         if (!Directory.Exists(folder)) return [];
+        // 按文件名里的时间排序，不按字符串排序：两位年份的旧备份和四位年份的新备份混在一起时，
+        // 字符串顺序会把 "2026..." 排到 "2612..." 后面，轮换和列表都会错。
         return new DirectoryInfo(folder).GetFiles(searchPattern, SearchOption.TopDirectoryOnly)
             .Where(file => pattern.IsMatch(file.Name))
-            .OrderByDescending(file => file.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(file => (File: file, Time: TryParseName(file.Name, BackupName(), out var time) ? time : file.LastWriteTime))
+            .OrderByDescending(row => row.Time)
+            .ThenByDescending(row => row.File.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(row => row.File)
             .ToArray();
     }
 
@@ -69,7 +77,7 @@ internal static partial class StandaloneSaveBackup
         time = default;
         var match = pattern.Match(name);
         return match.Success
-            && DateTime.TryParseExact(match.Groups[1].Value, TimeFormat, CultureInfo.InvariantCulture,
+            && DateTime.TryParseExact(match.Groups[1].Value, TimeFormats, CultureInfo.InvariantCulture,
                 DateTimeStyles.None, out time);
     }
 

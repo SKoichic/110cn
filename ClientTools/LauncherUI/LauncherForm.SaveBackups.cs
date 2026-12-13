@@ -127,10 +127,10 @@ internal sealed partial class LauncherForm
     }
 
     /// <summary>
-    /// 恢复所选备份：先把当前存档改名成临时备份，再复制备份到存档位置；
+    /// 恢复所选备份：先用登录器自己的确认弹窗二次确认，再把当前存档改名成临时备份并复制备份到存档位置；
     /// 复制失败时把临时备份挪回去，最后删除超过 72 小时的临时备份。
     /// </summary>
-    private void RestoreStandaloneSave(string file)
+    private async Task RestoreStandaloneSaveAsync(string file)
     {
         Refresh110Status();
         if (serverUp || gameRunning) { Toast("请先关闭游戏和本地服务，再恢复存档。"); return; }
@@ -148,9 +148,13 @@ internal sealed partial class LauncherForm
             Toast("只能恢复存档目录里的备份。");
             return;
         }
-        if (MessageBox.Show(this, "将用所选备份覆盖当前单机存档。\n\n恢复前会把当前存档另存为临时备份，临时备份保留 72 小时。",
-                "恢复存档", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK)
+        if (!await ConfirmAsync("恢复存档",
+                $"将用所选备份覆盖当前单机存档：\n{chosenName}\n\n恢复前会把当前存档另存为临时备份，临时备份保留 72 小时。",
+                "确定恢复", "取消"))
             return;
+        // 弹窗期间可能已经启动服务端或游戏，再核对一次。
+        Refresh110Status();
+        if (serverUp || gameRunning) { Toast("服务端或游戏已启动，已取消恢复。"); return; }
 
         Directory.CreateDirectory(folder);
         string temporary = "";
@@ -173,6 +177,8 @@ internal sealed partial class LauncherForm
             + (cleaned > 0 ? $"，已清理 {cleaned} 份超过 72 小时的临时备份" : "");
         SendState();
         SendPanelState();
+        // 确认弹窗关闭后回到存档管理，直接看到新的临时备份。
+        Send(new { type = "open", name = "tools", tab = "saves" });
         Toast(stage);
     }
 

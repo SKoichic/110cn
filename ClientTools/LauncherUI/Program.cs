@@ -29,6 +29,10 @@ internal sealed partial class LauncherForm : Form
     private readonly WebView2 view = new() { Dock = DockStyle.Fill };
     private readonly Panel loader = new() { Dock = DockStyle.Fill, BackColor = ShellBackground };
     private readonly Label loadingLabel = new();
+    private readonly System.Windows.Forms.Timer loadingTimer = new() { Interval = 60 };
+    private int loadingPhase;
+    private TaskCompletionSource<bool>? pendingConfirm;
+    private string confirmId = "";
     private readonly string settingsPath = LauncherPaths.SettingsPath;
     private Task<CoreWebView2Environment>? environmentTask;
     private Task<string>? uiRootTask;
@@ -86,6 +90,7 @@ internal sealed partial class LauncherForm : Form
         if (string.IsNullOrWhiteSpace(client))
             client = LauncherClientContext.Resolve(root, null, client);
         Controls.Add(view);
+        loadingTimer.Tick += (_, _) => AnimateLoadingCover();
         ShowLoadingCover();
         // 界面资源和 WebView2 环境与窗口显示并行准备，避免打开后先白屏一段时间。
         view.DefaultBackgroundColor = ShellBackground;
@@ -132,6 +137,7 @@ internal sealed partial class LauncherForm : Form
         {
             serverTimer.Stop(); serverTimer.Dispose(); runProgress.Cleanup();
             saveBackupTimer.Stop(); saveBackupTimer.Dispose();
+            loadingTimer.Stop(); loadingTimer.Dispose();
 
             originCheckCancellation?.Cancel(); originTimer.Stop(); originTimer.Dispose();
             resourceScanCancellation?.Cancel();
@@ -227,21 +233,42 @@ internal sealed partial class LauncherForm : Form
         loadingLabel.TextAlign = ContentAlignment.MiddleCenter;
         loadingLabel.ForeColor = Color.FromArgb(0xde, 0xc7, 0x9c);
         loadingLabel.BackColor = Color.Transparent;
-        loadingLabel.Font = new Font("Microsoft YaHei UI", 12F, FontStyle.Regular, GraphicsUnit.Point);
-        loadingLabel.Text = "正在启动登陆器……";
+        // 用户要求比原来大 3 倍：12pt → 36pt。
+        loadingLabel.Font = new Font("Microsoft YaHei UI", 36F, FontStyle.Regular, GraphicsUnit.Point);
+        loadingLabel.Text = "正在启动登陆器";
         loader.Controls.Add(loadingLabel);
         Controls.Add(loader);
         loader.BringToFront();
+        loadingPhase = 0;
+        loadingTimer.Start();
+    }
+
+    /// <summary>启动遮罩的动态效果：文字颜色呼吸渐变，末尾省略号循环增减。</summary>
+    private void AnimateLoadingCover()
+    {
+        if (loader.IsDisposed) return;
+        loadingPhase += 1;
+        double pulse = (Math.Sin(loadingPhase * 0.18) + 1) / 2;
+        loadingLabel.ForeColor = Color.FromArgb(
+            (int)Math.Round(0xde + (0xf7 - 0xde) * pulse),
+            (int)Math.Round(0xc7 + (0xe2 - 0xc7) * pulse),
+            (int)Math.Round(0x9c + (0xc0 - 0x9c) * pulse));
+        int dots = (int)(loadingPhase / 6) % 4;
+        loadingLabel.Text = "正在启动登陆器" + new string('…', dots);
     }
 
     private void SetLoadingCoverText(string text)
     {
         if (loader.IsDisposed) return;
+        loadingTimer.Stop();
+        loadingLabel.Font = new Font("Microsoft YaHei UI", 18F, FontStyle.Regular, GraphicsUnit.Point);
+        loadingLabel.ForeColor = Color.FromArgb(0xf4, 0xa1, 0x9a);
         loadingLabel.Text = text;
     }
 
     private void HideLoadingCover()
     {
+        loadingTimer.Stop();
         if (loader.IsDisposed) return;
         Controls.Remove(loader);
         loader.Dispose();
@@ -305,10 +332,16 @@ internal sealed partial class LauncherForm : Form
                 case "update-apply":
                     Send(new { type = "update", state = "unsupported", installed = "110CN 本地版", message = "本地登录器不检查在线更新。" });
                     break;
-                case "confirm-reply": break;
+                case "confirm-reply":
+                    if (pendingConfirm is { } pending && Read(message, "id") == confirmId)
+                    {
+                        bool accepted = message.TryGetProperty("ok", out var okValue) && okValue.ValueKind == JsonValueKind.True;
+                        pending.TrySetResult(accepted);
+                    }
+                    break;
                 case "refresh-saves": SendState(); SendPanelState(); break;
                 case "backup": BackupStandaloneSave(); break;
-                case "restore": RestoreStandaloneSave(Read(message, "file")); break;
+                case "restore": await RestoreStandaloneSaveAsync(Read(message, "file")); break;
                 case "choose-save": ImportStandaloneSave(); break;
                 case "open-saves": OpenStandaloneSaveFolder(); break;
                 case "start-over-save":
@@ -711,6 +744,28 @@ internal sealed partial class LauncherForm : Form
     }
 
     private void Toast(string message) => Reply("toast", message);
+
+    /// <summary>
+    /// 用登录器自己的确认弹窗（WebView2 里的小模态）替代系统 MessageBox。
+    /// 页面点击后回 <c>confirm-reply</c>，带同一个 id 才认；超时或页面不可用时按取消处理。
+    /// </summary>
+    private async Task<bool> ConfirmAsync(string title, string text, string ok = "确定", string cancel = "取消")
+    {
+        if (view.CoreWebView2 is null) return false;
+        string id = Guid.NewGuid().ToString("N");
+        var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        pendingConfirm = completion;
+        confirmId = id;
+        Send(new { type = "confirm", id, title, text, ok, cancel });
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(10));
+        using var registration = timeout.Token.Register(() => completion.TrySetResult(false));
+        try { return await completion.Task; }
+        finally
+        {
+            if (ReferenceEquals(pendingConfirm, completion)) { pendingConfirm = null; confirmId = ""; }
+        }
+    }
+
     private void Reply(string type, string message)
     {
         Send(new { type, message });

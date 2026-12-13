@@ -10,6 +10,8 @@ internal sealed partial class LauncherForm
     private void RefreshServerStatus()
     {
         Refresh110Status();
+        // 存档管理页可见时定期刷新备份列表；「刷新列表」按钮仍会立即刷新一次。
+        if (currentPanel == "saves" && view.CoreWebView2 is not null) SendState();
     }
     private string BeginRunProgress()
     {

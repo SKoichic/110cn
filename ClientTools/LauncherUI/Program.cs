@@ -95,6 +95,7 @@ internal sealed partial class LauncherForm : Form
         Refresh110Status();
         SyncSharedClientDirectory();
         serverTimer.Tick += (_, _) => RefreshServerStatus(); serverTimer.Start();
+        StartSaveBackupTimer();
         originTimer.Tick += (_, _) => RefreshOriginReport();
         Shown += async (_, _) => await InitializeWebViewAsync();
         FormClosing += async (_, e) =>
@@ -130,6 +131,7 @@ internal sealed partial class LauncherForm : Form
         FormClosed += (_, _) =>
         {
             serverTimer.Stop(); serverTimer.Dispose(); runProgress.Cleanup();
+            saveBackupTimer.Stop(); saveBackupTimer.Dispose();
 
             originCheckCancellation?.Cancel(); originTimer.Stop(); originTimer.Dispose();
             resourceScanCancellation?.Cancel();
@@ -226,7 +228,7 @@ internal sealed partial class LauncherForm : Form
         loadingLabel.ForeColor = Color.FromArgb(0xde, 0xc7, 0x9c);
         loadingLabel.BackColor = Color.Transparent;
         loadingLabel.Font = new Font("Microsoft YaHei UI", 12F, FontStyle.Regular, GraphicsUnit.Point);
-        loadingLabel.Text = "正在加载界面…";
+        loadingLabel.Text = "正在启动登陆器……";
         loader.Controls.Add(loadingLabel);
         Controls.Add(loader);
         loader.BringToFront();

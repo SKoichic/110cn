@@ -12,3 +12,15 @@
 .settings-form .form-note{font-size:12px;color:#8c8c93;line-height:1.6;margin:4px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .settings-form .form-row>span.form-note{margin:0;justify-self:end;max-width:100%}
 .settings-form .panel-button{align-self:center;justify-self:end}
+/* Help dialog: scrollable instructions while the action button stays visible. */
+.help-modal{width:720px;max-height:86%;display:flex;flex-direction:column}
+.help-modal h2{flex:none}
+.help-body{flex:1;min-height:0;overflow-y:auto;padding-right:8px;scrollbar-width:thin;scrollbar-color:#ffffff28 transparent}
+.help-body section+section{margin-top:16px;padding-top:14px;border-top:1px solid #ffffff14}
+.help-body h3{font-size:16px;font-weight:500;color:var(--gold);margin:0 0 10px}
+.help-body .help-steps li{padding-bottom:12px}
+.help-list{margin:0;padding:0;list-style:none}
+.help-list li{position:relative;padding:0 0 9px 16px;font-size:13.5px;line-height:1.75;color:#ffffffb8}
+.help-list li:before{content:"";position:absolute;left:0;top:9px;width:5px;height:5px;border-radius:50%;background:#dec79c99}
+.help-body code,.panel-hint code{font-family:var(--mono);font-size:12px;color:#e6d3ab;background:#ffffff10;padding:1px 5px;border-radius:4px;word-break:break-all}
+.help-modal .panel-actions{margin-top:14px;flex:none}

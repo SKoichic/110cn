@@ -409,3 +409,41 @@ AdventureEconomyReady Offers=36 MaximumLevel=50 ClientUI=NOT_OBSERVED
 - 4K 下窗口初始尺寸是否合适、设置页排版与首屏加载观感。
 - `J:\DNF\WinServer110-SQLite-20261212\Server\Data\Pvf\Script.pvf`（472 MB）现在只是回退副本，确认客户端目录固定后可以删除；删除后若客户端目录失效，服务端会因为没有 PVF 拒绝启动。
 - 回滚：删除 `config/local.json` 的 `Resources:ClientDirectory` 即回到服务端自带 PVF；登录器换回 0.1.0 exe 即回到旧排版与旧尺寸。`J:\DNF\WinServer110-SQLite-0.1.0` 包未重建。
+
+## 第十二轮：使用说明、启动文案与存档定时备份
+
+三项按用户要求：快捷工具里的入口与说明内容、启动遮罩文案、存档管理的定时备份与恢复规则。登录器版本升到 `0.1.2`。
+
+### 快捷工具改为使用说明
+
+- 「加入内测社区」改为「使用说明」，按钮直接 `data-open="help"` 打开说明弹窗，不再经 Host 转发 `open-community`；右上角的「使用帮助」仍然打开同一份说明。
+- 说明弹窗从 3 步扩成四个分区：**第一次使用**（选客户端、开始游戏、进入游戏）、**存档与备份**（位置、15 分钟自动备份、12 份上限、72 小时临时备份、换电脑）、**快捷工具**（运行记录、本地服务、启动检查、存档/MOD、GM 控制台、导出诊断）、**设置与常见问题**（系统设置、端口占用、WebView2、PVF 版本、日志位置）。弹窗最高 86% 高度，内容区独立滚动，底部按钮固定可见。
+- 实测：UI Automation 切到快捷工具页签后能读到「使用说明」，原来那项「加入内测社区」已不存在；弹窗四个分区标题、备份命名规则文本都能读到。
+
+### 启动遮罩文案
+
+遮罩文案「正在加载界面…」改为「正在启动登陆器……」，其余首屏逻辑不变（导航完成或页面 `ready` 后撤掉遮罩）。
+
+### 存档定时备份与恢复
+
+- **位置与命名**：备份直接放在存档目录 `Server/saves`，命名 `DNFLocalServer-yyMMddHHmmss.sqlite3.backup`；不再使用 `saves/backups` 和 `yyyyMMdd-HHmmss`。备份产物始终是单个 `.backup` 文件，不产生 `-wal`/`-shm`。
+- **定时与上限**：登录器内 15 分钟定时器自动备份一次，每次生成后按文件名时间删除最旧的，正式备份只保留 12 份；临时备份不占这 12 个名额，单独按 72 小时清理。定时失败只写到状态文本，不弹窗打断游戏。
+- **列表**：存档管理只列 `DNFLocalServer-*.backup`（正式和临时），其它 sqlite 文件和 sidecar 不会出现。页面打开期间登录器每 2 秒推一次状态自动刷新列表（打开/切换页签时告诉 Host 当前页），点「刷新列表」立即刷新一次。
+- **在线备份**：登录器新增 `Microsoft.Data.Sqlite 10.0.9` 与 `SQLitePCLRaw.bundle_e_sqlite3 2.1.13`，用 `SqliteConnection.BackupDatabase` 从读写连接取一致快照。服务端运行中（WAL 里还有未 checkpoint 的已提交数据）也能得到完整备份，所以手动「备份存档」不再要求先停服；服务端停止时最后一个连接会顺手清掉残留的 `-wal`/`-shm`。
+- **恢复**：先关闭游戏和本地服务。确认后先做一次 `wal_checkpoint(TRUNCATE)` 把 WAL 内容并回主库，再把当前存档改名为 `DNFLocalServer-yyMMddHHmmss.sqlite3.temp.backup`（只移动主库，`-wal`/`-shm` 直接删除，不备份），然后把所选备份复制到存档位置；复制失败会把临时备份挪回原位。随后删除超过 72 小时的临时备份（下一次备份或恢复时也会清理）。
+- **顺带修复存档路径**：`StandaloneSavePath` 原来按 `local.json`→`server.json` 的顺序读取并让后者覆盖，于是被 `server.json` 里的旧路径 `saves/standalone.sqlite` 顶掉，存档页一直显示「尚未生成存档」，备份和恢复按钮都不可用。改为与 Host 一致的 `server.json`→`local.json`（local 覆盖 server）。
+
+### 本轮验证
+
+- 备份逻辑探针（临时副本，含 WAL 场景）：ALL PASS —— 另一个连接写入且未 checkpoint 时，备份仍包含这次提交；备份 `quick_check=ok`、19 张表；备份文件与源存档都不留 `-wal`/`-shm`；连续 14 次备份后正式备份保留 12 份并删掉最旧两份，临时备份不占名额；恢复改名后临时备份含 checkpoint 前的已提交数据且没有 sidecar；列表只含 `.backup`，其它 sqlite 文件不进入。
+- 实机 UI（部署 0.1.2）：快捷工具 → 使用说明四个分区可读；存档页显示 `J:\DNF\WinServer110-SQLite-20261212\Server\saves\DNFLocalServer.sqlite3`；点「备份存档」立即生成 `DNFLocalServer-261213133936.sqlite3.backup`（1,294,336 字节）并出现在列表；选中后「恢复所选备份」弹出确认框，确认后当前存档改名为 `DNFLocalServer-261213134030.sqlite3.temp.backup`，备份复制回存档位置。
+- 列表自动刷新实机验证：在 `saves` 目录外部新增一个 `.backup` 文件后 4 秒内列表多出一行，删除后 4 秒内恢复；「刷新列表」按钮也正常。手动备份后 `saves` 目录只剩 `.sqlite3` 与 `.backup`，没有 `-wal`/`-shm`。
+- 定时器实机验证：登录器 13:39:20 启动，13:54:21 自动生成第一份备份（15 分钟）。
+- 在恢复后的存档上启动 Host：15 秒 `FoundationReady`，`PvfSource` 仍指向客户端 `Script.pvf`，`--request-stop` 正常退出。
+- 登录器 Release 构建 0 警告 0 错误；本轮没有改服务端源码，服务端程序集未重建。
+
+### 待验收
+
+- 游戏内正常游玩后，看「存档管理」是否每 15 分钟新增一份备份、最多保留 12 份（定时器与列表自动刷新均已实机确认）。
+- 恢复后的进度是否符合所选备份；临时备份在 `saves` 目录里可见，72 小时后自动清理。
+- 使用说明弹窗的排版与滚动观感。

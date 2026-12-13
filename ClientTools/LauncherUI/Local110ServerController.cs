@@ -8,7 +8,7 @@ using System.Text.Json;
 namespace S9A1.LauncherUI;
 
 /// <summary>
-/// 单机服务端启停控制器。默认目录是登录器同目录的 Server 文件夹。
+/// 单机服务端启停控制器。默认目录是启动器同目录的 Server 文件夹。
 /// </summary>
 internal static class Local110ServerController
 {
@@ -159,7 +159,7 @@ internal static class Local110ServerController
         int channel = string.IsNullOrWhiteSpace(serverDir) ? 28001 : ReadChannelPort(serverDir);
         int game = string.IsNullOrWhiteSpace(serverDir) ? 28019 : ReadGamePort(serverDir);
         if (string.IsNullOrWhiteSpace(serverDir) || !IsValidServerPack(serverDir))
-            return new ServerStatus(false, serverDir, "", channel, game, null, "未找到登录器旁的 Server 单机服务端");
+            return new ServerStatus(false, serverDir, "", channel, game, null, "未找到启动器旁的 Server 单机服务端");
 
         string gameDir = HostRoot(serverDir);
         int? pid = FindGameHostPid(Path.Combine(gameDir, "Serve110.Host.exe"));
@@ -176,7 +176,7 @@ internal static class Local110ServerController
     public static async Task StartAsync(string serverDirectory, string? clientDirectory, Action<string> onStage, CancellationToken ct)
     {
         if (!IsValidServerPack(serverDirectory))
-            throw new InvalidOperationException("未找到单机服务端。请把服务端放在登录器同目录的 Server 文件夹。");
+            throw new InvalidOperationException("未找到单机服务端。请把服务端放在启动器同目录的 Server 文件夹。");
 
         string gameDir = HostRoot(serverDirectory);
         string hostExe = Path.Combine(gameDir, "Serve110.Host.exe");
@@ -217,8 +217,8 @@ internal static class Local110ServerController
             }
         }
 
-        // 2. 单机服务端与登录器共用 config/local.json：把客户端目录写进 Resources:ClientDirectory，
-        //    服务端从这里直接读取 Script.pvf 与 sk.dat，登录器不再复制一份到 Server/Data/Pvf。
+        // 2. 单机服务端与启动器共用 config/local.json：把客户端目录写进 Resources:ClientDirectory，
+        //    服务端从这里直接读取 Script.pvf 与 sk.dat，启动器不再复制一份到 Server/Data/Pvf。
         //    仅对单机 SQLite 包生效，可部署的 MySQL 包继续使用它自己的 Resources:Pvf。
         if (sqlite && !string.IsNullOrWhiteSpace(clientDirectory) && File.Exists(Path.Combine(clientDirectory, "Script.pvf")))
         {

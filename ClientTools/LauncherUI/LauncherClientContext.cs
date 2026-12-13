@@ -18,7 +18,7 @@ internal static class LauncherClientContext
             using var selection = JsonDocument.Parse(File.ReadAllText(releaseSelection));
             if (selection.RootElement.TryGetProperty("ClientDirectory", out var selected)) configured = selected.GetString() ?? "";
         }
-        // 登录器与服务端共用的那份配置：单机服务端直接读取这个目录下的 Script.pvf 与 sk.dat。
+        // 启动器与服务端共用的那份配置：单机服务端直接读取这个目录下的 Script.pvf 与 sk.dat。
         string shared = SharedServerConfig.ReadClientDirectory(serverRoot);
         if (!string.IsNullOrWhiteSpace(shared)) configured = shared;
         if (string.IsNullOrWhiteSpace(configured))

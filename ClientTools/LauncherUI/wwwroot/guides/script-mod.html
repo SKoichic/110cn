@@ -22,12 +22,12 @@
 <h2>二、版本说明</h2>
 <table>
 <tr><th>Lua API</th><th>清单 apiVersion</th><th>说明</th></tr>
-<tr><td><b>3.0（当前）</b></td><td><code>6</code></td><td>在 2.0 上新增联网 AI 与长文本发送：<code>AskAI</code>/<code>OnAIReply</code>、会话、工具调用（AI 提出动作、脚本确认后执行）、<code>ChatLong</code>/<code>NotifyLong</code>。网络只能连本包在 <code>server.ai.provider</code> 声明的模型服务，或使用者在登录器换成的兼容 OpenAI 服务；同时声明权限 <code>ai</code>，由使用者在登录器勾选“允许联网 AI”并填写自己的 API Key（只加密保存在本机，不随 MOD 分享），详见手册第十四节。</td></tr>
+<tr><td><b>3.0（当前）</b></td><td><code>6</code></td><td>在 2.0 上新增联网 AI 与长文本发送：<code>AskAI</code>/<code>OnAIReply</code>、会话、工具调用（AI 提出动作、脚本确认后执行）、<code>ChatLong</code>/<code>NotifyLong</code>。网络只能连本包在 <code>server.ai.provider</code> 声明的模型服务，或使用者在启动器换成的兼容 OpenAI 服务；同时声明权限 <code>ai</code>，由使用者在启动器勾选“允许联网 AI”并填写自己的 API Key（只加密保存在本机，不随 MOD 分享），详见手册第十四节。</td></tr>
 <tr><td>2.0</td><td><code>5</code></td><td>包含 1.0 城镇、1.1 随队出征及 2.0 客户端战术、感知与口令消息。战术返回表声明 tacticsApi = 2，清单契约仍为 5。</td></tr>
 <tr><td>1.0</td><td><code>5</code></td><td>首个对外版本：本手册除副本战斗外的全部内容。脚本拥有全部能力，启用时不需要管理员确认权限；新作品一律写 5。</td></tr>
 <tr><td>测试期旧版</td><td><code>3</code> / <code>4</code></td><td>早期示例使用的内部契约，仍可运行，但只能用对应的旧子集；交易、赠送、摆摊要在 <code>permissions</code> 里声明并在启用时确认。</td></tr>
 </table>
-<p>以后接口有变化时，会在登录器指南里标注新的 Lua API 版本与对应的 <code>apiVersion</code>；同一 apiVersion 下已有接口的含义保持不变。</p>
+<p>以后接口有变化时，会在启动器指南里标注新的 Lua API 版本与对应的 <code>apiVersion</code>；同一 apiVersion 下已有接口的含义保持不变。</p>
 
 <h2>三、制作流程</h2>
 <h3>1. 准备工作区</h3>
@@ -37,11 +37,11 @@
 <li>开发版 <code>Launcher\ModExamples\</code> 提供示例源码与编辑器资料；正式发行包可能只带默认脚本，完整示例可从独立《Lua API 2.0 作者手册》下载。最快的上手方式是复制一个示例文件夹，改掉 <code>id</code> 和名字再修改。</li>
 </ul>
 <h3>2. 用文件夹方式开发</h3>
-<p>开发期间不必打包：在登录器“工具箱 → 辅助设置 → 脚本 MOD”点“脚本文件夹”，把工作文件夹整个放进去（即客户端目录 <code>Mods\Scripts\&lt;包名&gt;\mod.json</code>）。放好后点页面上的“刷新”（或重新打开这一页），列表出现这个 MOD，打开开关即可；页面不会定时扫描文件夹。新包默认关闭，开启时使用你在 <code>components</code> 里写的默认选择。</p>
+<p>开发期间不必打包：在启动器“工具箱 → 辅助设置 → 脚本 MOD”点“脚本文件夹”，把工作文件夹整个放进去（即客户端目录 <code>Mods\Scripts\&lt;包名&gt;\mod.json</code>）。放好后点页面上的“刷新”（或重新打开这一页），列表出现这个 MOD，打开开关即可；页面不会定时扫描文件夹。新包默认关闭，开启时使用你在 <code>components</code> 里写的默认选择。</p>
 <h3>3. 应用并启动</h3>
-<p>开关和组件选择在游戏运行时只保存、不立即生效：退出游戏后再从登录器启动，登录器会先应用 MOD，再启动本地服务端。修改了 Lua 或 JSON 之后同样需要重新启动才会加载新版本；假人的私有存储、库存和金库会保留。</p>
+<p>开关和组件选择在游戏运行时只保存、不立即生效：退出游戏后再从启动器启动，启动器会先应用 MOD，再启动本地服务端。修改了 Lua 或 JSON 之后同样需要重新启动才会加载新版本；假人的私有存储、库存和金库会保留。</p>
 <h3>4. 离线检查（推荐每次修改后都做）</h3>
-<p>不进游戏即可检查已应用的脚本 MOD：在登录器目录的 <code>Server</code> 文件夹里打开命令行，执行</p>
+<p>不进游戏即可检查已应用的脚本 MOD：在启动器目录的 <code>Server</code> 文件夹里打开命令行，执行</p>
 <pre>DNF115CN.Server.exe --check-robot-mods --simulate events.json --seconds 5</pre>
 <p>它按当前 PVF 编译每个假人、加载脚本、空跑 <code>Enter/Start/Update</code>，并按 <code>events.json</code> 模拟玩家事件或聊天，打印每次回调的返回值、动作、日志和错误。使用隔离的临时存档，不监听端口，不影响正在用的存档。<code>events.json</code> 是步骤数组：<code>type</code> 为玩家事件（同样经过订阅与过滤，<code>item</code> 写物品 ID 会自动补全名称与稀有度），<code>callback</code> 直接调用某个回调，<code>wait</code> 空跑若干秒：</p>
 <pre>[
@@ -52,7 +52,7 @@
 ]</pre>
 <h3>5. 进游戏实测</h3>
 <ul>
-<li>本地服务启动后，脚本 MOD 页底部的“假人运行与日志”点“刷新运行信息”，可查看每个假人的状态（等待出场、城镇活动、跟随队伍、脚本异常、已停用）、出错信息和最近的 <code>self:Log</code> 输出；“导出诊断”可打包发给他人排查。脚本出错时登录器日志里有带行号的调用栈。</li>
+<li>本地服务启动后，脚本 MOD 页底部的“假人运行与日志”点“刷新运行信息”，可查看每个假人的状态（等待出场、城镇活动、跟随队伍、脚本异常、已停用）、出错信息和最近的 <code>self:Log</code> 输出；“导出诊断”可打包发给他人排查。脚本出错时启动器日志里有带行号的调用栈。</li>
 <li>重点测试：玩家靠近/离开、聊天口令、组队邀请、跨区与换频道、下线重连、服务端重启后数据是否保留；涉及交易、摆摊、开店的，测一遍金币不足、背包已满、库存卖完。</li>
 </ul>
 <h3>6. 打包发布</h3>
@@ -107,7 +107,7 @@
 <tr><td><code>kind</code></td><td>脚本包写 <code>"script"</code>；只提供装备、时装等预设数据的资料库写 <code>"library"</code></td></tr>
 <tr><td><code>id</code></td><td>稳定且唯一：小写字母、数字、<code>-</code>、<code>_</code>，1～64 字符。假人的身份由“包 ID + 假人 ID”决定，改 ID 就是新假人</td></tr>
 <tr><td><code>name</code> / <code>version</code></td><td>必填；版本建议用 <code>主.次.修订</code></td></tr>
-<tr><td><code>author</code> / <code>description</code></td><td>登录器列表与配置弹窗里的说明</td></tr>
+<tr><td><code>author</code> / <code>description</code></td><td>启动器列表与配置弹窗里的说明</td></tr>
 <tr><td><code>components</code></td><td>玩家可开关的组件：<code>id</code>、<code>title</code>、<code>description</code>、<code>defaultSelected</code>；可选 <code>requires</code>（本包组件）、<code>exclusiveGroup</code>（同组最多选一项）。每个假人通过 <code>component</code> 归属一个组件</td></tr>
 <tr><td><code>requires</code> / <code>conflicts</code></td><td>可选，其他 MOD 的 ID 数组：依赖必须开启、冲突不能同时开启</td></tr>
 <tr><td><code>dependencies</code></td><td>可选，依赖资料库：<code>[{ "id": "equip-core", "version": "&gt;=1.2.0 &lt;2.0.0" }]</code>，支持精确版本、<code>&gt;=</code>、<code>&lt;</code>、<code>^</code>；可加 <code>optional</code> 与 <code>fallback</code></td></tr>
@@ -199,4 +199,4 @@
 <h3>中文显示为问号或发送失败</h3>
 <p>检查文件是否为 UTF-8，以及文字能否用 CP936 表示；聊天每条最多 255 字节（约 127 个汉字）。</p>
 <h3>改了没生效</h3>
-<p>游戏运行时修改开关或文件只会保存，退出游戏后从登录器重新启动才会应用。用文件夹方式开发时，替换文件后同样需要重新启动。</p>
+<p>游戏运行时修改开关或文件只会保存，退出游戏后从启动器重新启动才会应用。用文件夹方式开发时，替换文件后同样需要重新启动。</p>

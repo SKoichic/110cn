@@ -6,7 +6,7 @@
 .news-content .api-version{border:1px solid #e3c39c;background:#fff6ea;padding:12px 18px;margin:0 0 24px}
 .news-content .api-version b{color:#bd352a}.news-content .tip{border-left:4px solid #e4593c;background:#fdf1ec;padding:8px 16px;margin:14px 0}
 </style>
-<div class="api-version"><b>Lua API 3.0</b> · 本篇给出可以直接复制的最小模板，并逐个讲解随登录器提供的示例。开发版示例在 <code>Launcher\ModExamples\</code>；正式发行包未携带的示例可从独立《Lua API 2.0 作者手册》下载。把对应 .dnfmod 放到“脚本文件夹”，刷新、启用并重启后体验。</div>
+<div class="api-version"><b>Lua API 3.0</b> · 本篇给出可以直接复制的最小模板，并逐个讲解随启动器提供的示例。开发版示例在 <code>Launcher\ModExamples\</code>；正式发行包未携带的示例可从独立《Lua API 2.0 作者手册》下载。把对应 .dnfmod 放到“脚本文件夹”，刷新、启用并重启后体验。</div>
 
 <h2>一、示例一览</h2>
 <table>
@@ -234,7 +234,7 @@ end</pre>
 <p>莉娅的清单写 <code>"combat": { "defaultMode": "scripted", "source": "tactics.lua" }</code>。<code>tactics.lua</code> 在队长客户端运行，每次思考决定目标、技能和走跑（手册第十三节）：</p>
 <pre>local T = { tacticsApi = 2, thinkInterval = 300 }
 -- 机制档案也写在战术脚本里：按怪物 ID 标出集火和不追打的目标（ID 为示意，
--- 实际 ID 看登录器日志里的“[假人战术] 副本 … 房间 … 附近敌人ID”）
+-- 实际 ID 看启动器日志里的“[假人战术] 副本 … 房间 … 附近敌人ID”）
 T.mechanics = { focus = { [61235] = true }, ignore = { [61236] = true } }
 
 local function pick(ctx)                               -- 先打集火目标，跳过不追打的

@@ -13,7 +13,7 @@
   host.addEventListener("message", (event) => {
     const data = event.data;
     if (!data || data.type !== "state" || !data.standalone) return;
-    server.textContent = data.standalone.server || "未找到登录器同目录的 Server 文件夹";
+    server.textContent = data.standalone.server || "未找到启动器同目录的 Server 文件夹";
     const s = data.standalone;
     endpoint.textContent = `频道 ${s.host}:${s.channelPort} · 游戏 ${s.gameHost}:${s.gamePort}`;
     if (pvf) {

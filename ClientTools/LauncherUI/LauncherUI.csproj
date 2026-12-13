@@ -26,7 +26,8 @@
     <PackageReference Include="System.Management" Version="10.0.0" />
     <None Remove="wwwroot\**\*" />
     <Content Remove="wwwroot\**\*" />
-    <EmbeddedResource Include="wwwroot\**\*">
+    <!-- 分散构建传 -p:EmbedLauncherUi=false：界面文件随包放在 LauncherUI\ui，启动时不再解包。 -->
+    <EmbeddedResource Include="wwwroot\**\*" Condition="'$(EmbedLauncherUi)' != 'false'">
       <LogicalName>launcher-ui/%(RecursiveDir)%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>
   </ItemGroup>

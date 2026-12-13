@@ -15,8 +15,17 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
-        ApplicationConfiguration.Initialize();
-        Application.Run(new LauncherForm(args));
+        try
+        {
+            ApplicationConfiguration.Initialize();
+            Application.Run(new LauncherForm(args));
+        }
+        catch (Exception error)
+        {
+            // 启动阶段未处理异常没有窗口可弹时留一份日志，便于现场排查（路径在 exe 旁）。
+            try { File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "startup-error.log"), error.ToString()); } catch { }
+            throw;
+        }
     }
 }
 
@@ -32,7 +41,7 @@ internal sealed partial class LauncherForm : Form
     private readonly Font loadingFont = new("Microsoft YaHei UI", 28F, FontStyle.Regular, GraphicsUnit.Point);
     private readonly Font loadingErrorFont = new("Microsoft YaHei UI", 18F, FontStyle.Regular, GraphicsUnit.Point);
     private readonly System.Windows.Forms.Timer loadingTimer = new() { Interval = 45 };
-    private string loadingText = "正在启动登陆器……";
+    private string loadingText = "正在加载启动器……";
     private bool loadingError;
     private double shimmerBand;
     private TaskCompletionSource<bool>? pendingConfirm;
@@ -70,7 +79,7 @@ internal sealed partial class LauncherForm : Form
 
     public LauncherForm(string[] args)
     {
-        Text = "DNF 110CN · 本地登录器";
+        Text = "DNF 110CN · 本地启动器";
         Icon = LauncherIcon.Load();
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterScreen;
@@ -84,7 +93,7 @@ internal sealed partial class LauncherForm : Form
         instanceMutex = new Mutex(true, mutexName, out var ownsMutex);
         if (!ownsMutex)
         {
-            MessageBox.Show(this, "DNF 110CN 登录器已经在运行。", "DNF 110CN 登录器", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, "DNF 110CN 启动器已经在运行。", "DNF 110CN 启动器", MessageBoxButtons.OK, MessageBoxIcon.Information);
             Shown += (_, _) => Close();
             return;
         }
@@ -98,7 +107,7 @@ internal sealed partial class LauncherForm : Form
         ShowLoadingCover();
         // 界面资源和 WebView2 环境与窗口显示并行准备，避免打开后先白屏一段时间。
         view.DefaultBackgroundColor = ShellBackground;
-        uiRootTask = Task.Run(LauncherUiAssets.Materialize);
+        uiRootTask = Task.Run(LauncherUiAssets.ResolveUiRoot);
         try { environmentTask = CoreWebView2Environment.CreateAsync(null, LauncherPaths.WebView2Path); }
         catch { environmentTask = null; }
         Refresh110Status();
@@ -211,7 +220,7 @@ internal sealed partial class LauncherForm : Form
             var env = environmentTask is null
                 ? await CoreWebView2Environment.CreateAsync(null, LauncherPaths.WebView2Path)
                 : await environmentTask;
-            string uiRoot = uiRootTask is null ? LauncherUiAssets.Materialize() : await uiRootTask;
+            string uiRoot = uiRootTask is null ? LauncherUiAssets.ResolveUiRoot() : await uiRootTask;
             await view.EnsureCoreWebView2Async(env);
             var core = view.CoreWebView2;
             core.Settings.AreDefaultContextMenusEnabled = false;
@@ -225,7 +234,7 @@ internal sealed partial class LauncherForm : Form
             core.NavigationCompleted += (_, e) =>
             {
                 if (e.IsSuccess) { HideLoadingCover(); return; }
-                SetLoadingCoverText("界面加载失败（" + e.WebErrorStatus + "），请关闭后重新打开登录器。");
+                SetLoadingCoverText("界面加载失败（" + e.WebErrorStatus + "），请关闭后重新打开启动器。");
             };
             core.WebMessageReceived += OnWebMessageReceived;
             core.Navigate("https://launcher.local/index.html");
@@ -241,7 +250,7 @@ internal sealed partial class LauncherForm : Form
     /// <summary>用一块不透明的深色遮罩盖住尚未渲染的 WebView2，避免窗口打开后先露出一段空白。</summary>
     private void ShowLoadingCover()
     {
-        loadingText = "正在启动登陆器……";
+        loadingText = "正在加载启动器……";
         loadingError = false;
         shimmerBand = 0;
         loader.Paint += DrawLoadingCover;
@@ -403,7 +412,7 @@ internal sealed partial class LauncherForm : Form
                 case "update-check":
                 case "update-download":
                 case "update-apply":
-                    Send(new { type = "update", state = "unsupported", installed = "110CN 本地版", message = "本地登录器不检查在线更新。" });
+                    Send(new { type = "update", state = "unsupported", installed = "110CN 本地版", message = "本地启动器不检查在线更新。" });
                     break;
                 case "confirm-reply":
                     if (pendingConfirm is { } pending && Read(message, "id") == confirmId)
@@ -428,7 +437,7 @@ internal sealed partial class LauncherForm : Form
                     HideLoadingCover();
                     Refresh110Status();
                     SendState(); SendPanelState(); SendMods110();
-                    Send(new { type = "update", state = "unsupported", installed = "110CN 本地版", message = "本地登录器不检查在线更新。" });
+                    Send(new { type = "update", state = "unsupported", installed = "110CN 本地版", message = "本地启动器不检查在线更新。" });
                     break;
                 case "close": Close(); break;
                 case "minimize": WindowState = FormWindowState.Minimized; break;
@@ -456,7 +465,7 @@ internal sealed partial class LauncherForm : Form
                 default: Toast("暂未接入：" + action); break;
             }
         }
-        catch (Exception ex) { Reply("error", ex.Message); ShowOperationFailure("登录器操作失败：" + ex.Message, null, ex); }
+        catch (Exception ex) { Reply("error", ex.Message); ShowOperationFailure("启动器操作失败：" + ex.Message, null, ex); }
     }
 
     private void LocalLogin()
@@ -496,7 +505,7 @@ internal sealed partial class LauncherForm : Form
         runProgress.Clear();
         syncingOrigin = syncOrigin;
         if (syncOrigin) StartOriginMonitor();
-        busy = true; stage = syncOrigin ? "正在同步 origin 最新代码，随后编译并启动；请勿关闭登录器" : sourceMode ? "正在准备本地服务端资源，首次启动可能需要几分钟" : "正在启动本地服务端和游戏"; SendState(); SendPanelState();
+        busy = true; stage = syncOrigin ? "正在同步 origin 最新代码，随后编译并启动；请勿关闭启动器" : sourceMode ? "正在准备本地服务端资源，首次启动可能需要几分钟" : "正在启动本地服务端和游戏"; SendState(); SendPanelState();
         lastOperationLog = null;
         try
         {
@@ -521,7 +530,7 @@ internal sealed partial class LauncherForm : Form
                             gameRunning = !sourceMode && LauncherServerControl.IsGameRunning(root, client);
                             busy = false;
                             syncingOrigin = false;
-                            stage = exitCode == 0 ? (syncOrigin ? "同步、编译及游戏启动完成；新版登录器下次打开生效" : "游戏启动完成") : syncOrigin ? "同步或启动失败，请查看 Work/OriginSync 中的记录" : "游戏启动失败，请查看本地启动日志";
+                            stage = exitCode == 0 ? (syncOrigin ? "同步、编译及游戏启动完成；新版启动器下次打开生效" : "游戏启动完成") : syncOrigin ? "同步或启动失败，请查看 Work/OriginSync 中的记录" : "游戏启动失败，请查看本地启动日志";
                             bool ready = LauncherServerControl.IsReady(root);
                             if (exitCode == 0 && sourceMode && !ready) stage = "启动脚本已退出，但服务端未就绪，请查看启动日志";
                             runProgress.Finish(exitCode == 0 && ready, stage);
@@ -700,7 +709,7 @@ internal sealed partial class LauncherForm : Form
         }
         if (string.IsNullOrWhiteSpace(serverPackDir))
         {
-            string beside = Local110ServerController.DefaultServerDirectory(AppContext.BaseDirectory);
+            string beside = Local110ServerController.DefaultServerDirectory(root);
             if (Local110ServerController.IsValidServerPack(beside)) serverPackDir = beside;
         }
     }
@@ -790,7 +799,7 @@ internal sealed partial class LauncherForm : Form
         return
         [
             new { name = "110CN 客户端", state = clientOk ? "ok" : "error", detail = clientOk ? client : "尚未选择包含 DNF.exe 的目录" },
-            new { name = "单机服务端", state = pack ? "ok" : "error", detail = pack ? server110Status.ServerDirectory : "未找到登录器同目录的 Server 文件夹" },
+            new { name = "单机服务端", state = pack ? "ok" : "error", detail = pack ? server110Status.ServerDirectory : "未找到启动器同目录的 Server 文件夹" },
             new { name = "频道端口", state = serverUp ? "ok" : "warn", detail = $"配置 {server110Status.ChannelPort}" + (serverUp ? "，正在监听" : "，服务端未启动") },
             new { name = "游戏端口", state = serverUp ? "ok" : "warn", detail = $"配置 {server110Status.GamePort}" + (Local110ServerController.IsPortListening(server110Status.GamePort) ? "，正在监听" : "，服务端未启动") },
             new { name = "Script.pvf", state = hasClientPvf || hasBundledPvf ? "ok" : "error",
@@ -820,7 +829,7 @@ internal sealed partial class LauncherForm : Form
     private void Toast(string message) => Reply("toast", message);
 
     /// <summary>
-    /// 用登录器自己的确认弹窗（WebView2 里的小模态）替代系统 MessageBox。
+    /// 用启动器自己的确认弹窗（WebView2 里的小模态）替代系统 MessageBox。
     /// 页面点击后回 <c>confirm-reply</c>，带同一个 id 才认；超时或页面不可用时按取消处理。
     /// </summary>
     private async Task<bool> ConfirmAsync(string title, string text, string ok = "确定", string cancel = "取消")

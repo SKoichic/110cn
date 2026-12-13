@@ -4,13 +4,15 @@ using System.Text;
 namespace S9A1.LauncherUI;
 
 /// <summary>
-/// 登录器私有状态的唯一位置：可执行文件旁的 <c>.DNF110CNLauncher</c>。
-/// 整个发布目录可以连同配置一起拷走；换机器不需要再去 %LOCALAPPDATA% 找。
-/// 只有可执行文件所在目录不可写时才退回旧的用户目录，保证登录器仍能启动。
+/// 启动器私有状态的唯一位置：可执行文件旁的 <c>LauncherUI</c>。
+/// 分散构建时为 <c>&lt;游戏目录&gt;\LauncherUI</c>（程序在 <c>LauncherUI\app</c>，界面在 <c>LauncherUI\ui</c>），
+/// 单一文件构建时为 exe 旁的 <c>LauncherUI</c>。整个发布目录可以连同配置一起拷走；
+/// 只有可执行文件所在目录不可写时才退回旧的用户目录，保证启动器仍能启动。
 /// </summary>
 internal static class LauncherPaths
 {
-    internal const string DirectoryName = ".DNF110CNLauncher";
+    internal const string DirectoryName = "LauncherUI";
+    private const string LegacyDirectoryName = ".DNF110CNLauncher";
 
     internal static string Root { get; } = Resolve();
 
@@ -21,19 +23,71 @@ internal static class LauncherPaths
     internal static string LogsPath => Path.Combine(Root, "logs");
     internal static string CatalogsPath => Path.Combine(Root, "catalogs");
 
-    /// <summary>旧版本把状态写在用户目录；同名文件在新位置缺失时复制一份。</summary>
+    /// <summary>旧状态先迁移到新目录；旧用户目录只在缺文件时补齐，避免覆盖同目录下更新的设置。</summary>
     internal static void MigrateLegacy()
     {
+        MigrateOldStateDirectory();
         if (!string.Equals(Root, LegacyRoot(), StringComparison.OrdinalIgnoreCase))
             CopyMissing(LegacyRoot(), Root);
+    }
+
+    /// <summary>旧状态目录 <c>.DNF110CNLauncher</c> 直接改名为 <c>LauncherUI</c>；新目录已存在时只补文件。</summary>
+    private static void MigrateOldStateDirectory()
+    {
+        foreach (string old in OldStateDirectories())
+        {
+            if (string.Equals(old, Root, StringComparison.OrdinalIgnoreCase) || !Directory.Exists(old)) continue;
+            try
+            {
+                if (!Directory.Exists(Root))
+                {
+                    Directory.Move(old, Root);
+                    return;
+                }
+                CopyMissing(old, Root);
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+    }
+
+    /// <summary>旧状态目录可能在 exe 旁边，也可能在游戏目录（分散构建时 exe 在 <c>LauncherUI\app</c>）。</summary>
+    private static IEnumerable<string> OldStateDirectories()
+    {
+        string beside = Path.Combine(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar), LegacyDirectoryName);
+        yield return beside;
+        if (Directory.GetParent(Root) is { } parent)
+            yield return Path.Combine(parent.FullName, LegacyDirectoryName);
     }
 
     private static string LegacyRoot() => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "S9A1", "LauncherUI");
 
+    /// <summary>同级还有旧目录 <c>.DNF110CNLauncher</c> 时先改名，让旧设置原样沿用。</summary>
+    private static void RenameLegacyBeside(string directory)
+    {
+        string old = Path.Combine(directory, LegacyDirectoryName);
+        string target = Path.Combine(directory, DirectoryName);
+        if (!Directory.Exists(old) || Directory.Exists(target)) return;
+        try { Directory.Move(old, target); }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+
     private static string Resolve()
     {
+        // 分散构建：<游戏目录>\LauncherUI\app\DNF110CNLauncherUI.exe → 状态与界面目录是上一级 LauncherUI。
+        var baseDirectory = new DirectoryInfo(AppContext.BaseDirectory);
+        if (baseDirectory.Name.Equals("app", StringComparison.OrdinalIgnoreCase)
+            && baseDirectory.Parent is { } parent
+            && parent.Name.Equals(DirectoryName, StringComparison.OrdinalIgnoreCase))
+        {
+            RenameLegacyBeside(parent.Parent?.FullName ?? parent.FullName);
+            if (TryCreate(parent.FullName)) return parent.FullName;
+        }
+
         string beside = Path.Combine(AppContext.BaseDirectory, DirectoryName);
+        RenameLegacyBeside(Path.GetDirectoryName(beside)!);
         if (TryCreate(beside)) return beside;
         string legacy = LegacyRoot();
         Directory.CreateDirectory(legacy);

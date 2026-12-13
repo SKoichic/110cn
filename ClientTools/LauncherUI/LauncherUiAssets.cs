@@ -19,7 +19,22 @@ internal static class LauncherUiAssets
         return false;
     }
 
-    public static void Bind(CoreWebView2 core) => Bind(core, Materialize());
+    public static void Bind(CoreWebView2 core) => Bind(core, ResolveUiRoot());
+
+    /// <summary>
+    /// 分散构建：界面文件已经放在 <c>LauncherUI\ui</c>，直接用，启动时不再解包；
+    /// 单一文件构建：界面资源嵌在程序里，按摘要决定是否释放到 ui 目录。
+    /// </summary>
+    public static string ResolveUiRoot()
+    {
+        string loose = LauncherPaths.UiPath;
+        if (Files.Count == 0)
+        {
+            if (File.Exists(Path.Combine(loose, "index.html"))) return loose;
+            throw new InvalidOperationException("启动器界面资源缺失：LauncherUI\\ui 下没有 index.html。");
+        }
+        return Materialize();
+    }
 
     public static void Bind(CoreWebView2 core, string root)
     {
@@ -32,7 +47,7 @@ internal static class LauncherUiAssets
     public static string Materialize()
     {
         if (Files.Count == 0 || !Files.ContainsKey("index.html"))
-            throw new InvalidOperationException("登录器界面资源没有打进程序。");
+            throw new InvalidOperationException("启动器界面资源没有打进程序。");
 
         string root = LauncherPaths.UiPath;
         string stamp = string.Join('\n', Files

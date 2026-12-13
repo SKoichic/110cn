@@ -127,7 +127,7 @@ internal sealed partial class LauncherForm
     }
 
     /// <summary>
-    /// 恢复所选备份：先用登录器自己的确认弹窗二次确认，再把当前存档改名成临时备份并复制备份到存档位置；
+    /// 恢复所选备份：先用启动器自己的确认弹窗二次确认，再把当前存档改名成临时备份并复制备份到存档位置；
     /// 复制失败时把临时备份挪回去，最后删除超过 72 小时的临时备份。
     /// </summary>
     private async Task RestoreStandaloneSaveAsync(string file)

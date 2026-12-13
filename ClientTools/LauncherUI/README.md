@@ -1,8 +1,8 @@
-# S9A1 本地登录器 UI（试用版）
+# S9A1 本地启动器 UI（试用版）
 
-这是从复刻启动器布局迁入的 WebView2 宿主。它默认进入 `local` 本地单机模式，不调用远程账号接口。源码仓库的“一键启动”和“编译并启动”已接入登录器：先关闭旧会话，按源码摘要及产物哈希准备 `Work/LauncherUI` 下的独立版本，再打开窗口。点击“启动游戏”时，源码模式调用 `Tool/Local-Run.ps1 -NonInteractive`，发布包模式调用 `Start-Game.ps1`，因此关闭、资源准备、服务端就绪与客户端兼容启动仍由原入口负责，调用不会再次打开登录器。
+这是从复刻启动器布局迁入的 WebView2 宿主。它默认进入 `local` 本地单机模式，不调用远程账号接口。源码仓库的“一键启动”和“编译并启动”已接入启动器：先关闭旧会话，按源码摘要及产物哈希准备 `Work/LauncherUI` 下的独立版本，再打开窗口。点击“启动游戏”时，源码模式调用 `Tool/Local-Run.ps1 -NonInteractive`，发布包模式调用 `Start-Game.ps1`，因此关闭、资源准备、服务端就绪与客户端兼容启动仍由原入口负责，调用不会再次打开启动器。
 
-“编译并启动”会强制编译登录器，并把 `BuildRun` 传给后续源码启动。项目已保存目录和显式 `-ClientDirectory` 会带入窗口，超时、抓包及已停止数据备份选项继续传递；一键关闭按路径、PID、启动时间及参数核对本项目登录器后关闭。高级入口的 `-ServerOnly`、`-NonInteractive` 保留直接运行行为。
+“编译并启动”会强制编译启动器，并把 `BuildRun` 传给后续源码启动。项目已保存目录和显式 `-ClientDirectory` 会带入窗口，超时、抓包及已停止数据备份选项继续传递；一键关闭按路径、PID、启动时间及参数核对本项目启动器后关闭。高级入口的 `-ServerOnly`、`-NonInteractive` 保留直接运行行为。
 
 ## 源码运行
 
@@ -19,47 +19,59 @@ $env:S9A1_ROOT = (Resolve-Path .).Path
 dotnet run --project .\ClientTools\LauncherUI\LauncherUI.csproj
 ```
 
-## 发布试用版
+## 构建与发布
+
+统一的构建入口是 `Tool/Build-Launcher.ps1`，默认分散构建（`-Mode Split`），也可以打单一文件（`-Mode Single`）：
 
 ```powershell
-dotnet publish .\ClientTools\LauncherUI\LauncherUI.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o .\Work\LauncherUI
+# 分散构建（默认）：DNF110CNLauncherUI.exe 入口 + LauncherUI 目录
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Tool\Build-Launcher.ps1
+
+# 单一文件：一个 exe，界面资源嵌在程序里
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Tool\Build-Launcher.ps1 -Mode Single
+
+# 直接装进游戏目录（保留 LauncherUI 里的设置、缓存和日志）
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Tool\Build-Launcher.ps1 -Mode Split -Target J:\DNF\WinServer110-SQLite-20261212
+
+# 指定输出目录、覆盖已有输出、指定版本号
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Tool\Build-Launcher.ps1 -Output .\dist\launcher -Force -Version 0.1.3
 ```
 
-发布后运行 `Work\LauncherUI\DNF110CNLauncherUI.exe`（程序集名与产物品名都是 `DNF110CNLauncherUI`，图标取 `wwwroot/assets/DNF.ico`，同时写入 exe 与窗口图标）。发布目录的上级目录需要包含 S9A1 发布包的 `Serve110.Host.exe`、`Start-Game.ps1`、`ClientTools` 和 `Server`；源码运行时用 `--root` 指定仓库根目录。
+分散构建的游戏目录只保留四项：`Client`、`Server`、`LauncherUI`、`DNF110CNLauncherUI.exe`。根目录的 `DNF110CNLauncherUI.exe` 是控制器入口（自包含、裁剪过的单文件，约 13 MB），只负责带上 `--root <游戏目录>` 启动 `LauncherUI\app\DNF110CNLauncherUI.exe`；真正的程序、依赖和运行时都在 `LauncherUI\app`，界面文件以散文件放在 `LauncherUI\ui`，启动时直接读取，不再从嵌入资源解包。单一文件构建不需要 `LauncherUI\app`，界面仍按摘要释放到 `LauncherUI\ui`。
 
-登录器全部私有状态写在可执行文件旁的 `.DNF110CNLauncher`：`settings.json`、`standalone-account.json`、`catalogs/`、`logs/`、`ui/` 和 `webview2/`。整个发布目录因此可以直接拷走；旧版本写在 `%LOCALAPPDATA%\S9A1\LauncherUI` 的同名文件第一次运行时复制过来。只有 exe 所在目录不可写时才退回该用户目录。
+启动器全部私有状态写在 `LauncherUI`：`settings.json`、`standalone-account.json`、`catalogs/`、`logs/`、`ui/` 和 `webview2/`。整个发布目录因此可以直接拷走；旧版 `.DNF110CNLauncher` 目录会在首次启动时改名为 `LauncherUI`（新目录已存在时把设置、账号、目录和日志补齐），旧版本写在 `%LOCALAPPDATA%\S9A1\LauncherUI` 的同名文件只在缺文件时复制过来。只有可写性检测失败时才退回该用户目录。
 
 ## 服务端开关与状态
 
 Release 的启动进度覆盖客户端校验、旧会话退出、服务端资源初始化、游戏启动和退出监视交接。百分比表示已到达的阶段，不估算 PVF 读取字节；新目录没有缓存时明确提示首次构建。实际下载更新才显示更新状态，检测到可用更新不会把普通启动误标成更新。游戏交接完成后，按 game-session.json 的客户端完整路径、PID、创建时间核对运行状态，退出后恢复启动按钮。
 
-登录器名称统一为“黎明之光”。左下角以 14px 显示服务端实际状态，核对就绪记录对应的进程 ID、启动时间及本项目 Host 路径；失效的旧就绪文件不再显示绿色就绪。源码版提供“开启服务端 / 关闭服务端”，复用 `Tool/Local-Run.ps1 -ServerOnly -NonInteractive -NoCapture` 的准备、构建、归属检查和关闭流程，不启动客户端；发布包没有该源码入口时不开放这两个按钮。关闭操作会使正在连接该服务端的游戏断线，按现有关闭流程等待保存。
+启动器名称统一为“黎明之光”。左下角以 14px 显示服务端实际状态，核对就绪记录对应的进程 ID、启动时间及本项目 Host 路径；失效的旧就绪文件不再显示绿色就绪。源码版提供“开启服务端 / 关闭服务端”，复用 `Tool/Local-Run.ps1 -ServerOnly -NonInteractive -NoCapture` 的准备、构建、归属检查和关闭流程，不启动客户端；发布包没有该源码入口时不开放这两个按钮。关闭操作会使正在连接该服务端的游戏断线，按现有关闭流程等待保存。
 
 ## 窗口尺寸、首屏与单机共享配置
 
-窗口按主屏工作区等比放大 1600×910 画布，缩放上限 1.8：4K（3840×2160、150% 缩放）下为 2880×1638，1080p 约为 1718×977。打开时先显示深色遮罩「正在启动登陆器……」，字号 28pt，文字用渐变刷绘制：一组暖金—香槟白—冰蓝—淡紫—玫瑰的色带横向流动（约 1.4 秒一圈），再叠一条明暗扫光，像光在字面上走；WebView2 环境与界面资源在窗口显示前并行准备，页面首次上报 `ready` 或导航完成后撤掉遮罩，导航失败时停止动画并用 18pt 红色文字显示错误码，不再先露出白屏。
+窗口按主屏工作区等比放大 1600×910 画布，缩放上限 1.8：4K（3840×2160、150% 缩放）下为 2880×1638，1080p 约为 1718×977。打开时先显示深色遮罩「正在加载启动器……」，字号 28pt，文字用渐变刷绘制：一组暖金—香槟白—冰蓝—淡紫—玫瑰的色带横向流动（约 1.4 秒一圈），再叠一条明暗扫光，像光在字面上走；WebView2 环境与界面资源在窗口显示前并行准备，页面首次上报 `ready` 或导航完成后撤掉遮罩，导航失败时停止动画并用 18pt 红色文字显示错误码，不再先露出白屏。
 
-单机 SQLite 服务端与登录器共用 `Server/config/local.json`：登录器把所选客户端目录写进 `Resources:ClientDirectory`，服务端启动时直接读取该目录的 `Script.pvf` 和同目录 `sk.dat`（GM 目录缓存与资源解析的 sidecar 同步跟着走），不再向 `Server/Data/Pvf` 复制 PVF。未配置或目录已失效时回退 `Resources:Pvf`；可部署的 MySQL 包不写这个键，继续使用自己的 PVF。
+单机 SQLite 服务端与启动器共用 `Server/config/local.json`：启动器把所选客户端目录写进 `Resources:ClientDirectory`，服务端启动时直接读取该目录的 `Script.pvf` 和同目录 `sk.dat`（GM 目录缓存与资源解析的 sidecar 同步跟着走），不再向 `Server/Data/Pvf` 复制 PVF。未配置或目录已失效时回退 `Resources:Pvf`；可部署的 MySQL 包不写这个键，继续使用自己的 PVF。
 
 ## 存档备份、恢复与使用说明
 
-单机存档固定在 `Server/saves`，备份也放在同一目录：`DNFLocalServer-yyyyMMddHHmmss.sqlite3.backup`。登录器每 15 分钟自动备份一次，正式备份只保留最近 12 份；「快捷工具 → 存档管理 → 备份存档」会立即生成一份，服务端运行中也能备份。备份走 SQLite 在线备份接口（`SqliteConnection.BackupDatabase`，随登录器打包 `Microsoft.Data.Sqlite`），拿到的是含 WAL 已提交内容的一致快照，不是直接复制文件；备份产物只有单个 `.backup` 文件，不带 `-wal`/`-shm`。两位年份的旧备份名仍能识别，列表和轮换按文件名解析出的时间排序，不用字符串顺序。
+单机存档固定在 `Server/saves`，备份也放在同一目录：`DNFLocalServer-yyyyMMddHHmmss.sqlite3.backup`。启动器每 15 分钟自动备份一次，正式备份只保留最近 12 份；「快捷工具 → 存档管理 → 备份存档」会立即生成一份，服务端运行中也能备份。备份走 SQLite 在线备份接口（`SqliteConnection.BackupDatabase`，随启动器打包 `Microsoft.Data.Sqlite`），拿到的是含 WAL 已提交内容的一致快照，不是直接复制文件；备份产物只有单个 `.backup` 文件，不带 `-wal`/`-shm`。两位年份的旧备份名仍能识别，列表和轮换按文件名解析出的时间排序，不用字符串顺序。
 
-存档管理列表只显示 `DNFLocalServer-*.backup`（正式备份与恢复前留下的临时备份），打开本页期间每 2 秒自动刷新，点「刷新列表」立即刷新。恢复要求先关闭游戏和本地服务，并在页面内用登录器自己的确认弹窗二次确认（不再弹系统 MessageBox，确认框叠在冒险工具箱上层、不关闭工具箱）：先做一次 WAL checkpoint，把当前存档改名成 `DNFLocalServer-yyyyMMddHHmmss.sqlite3.temp.backup`（只移动主库，sidecar 直接删除），再把所选备份复制到存档位置；复制失败会把临时备份挪回原位。临时备份超过 72 小时后在下次备份或恢复时删除。操作行右侧的「删除所选备份」也走同一个确认弹窗，未选中备份时点击没有反应；确认后删除文件和它的 `-wal`/`-shm`。存档路径按与 Host 相同的配置顺序读取（`server.json` 被 `local.json` 覆盖），不再误用旧的 `saves/standalone.sqlite`。
+存档管理列表只显示 `DNFLocalServer-*.backup`（正式备份与恢复前留下的临时备份），打开本页期间每 2 秒自动刷新，点「刷新列表」立即刷新。恢复要求先关闭游戏和本地服务，并在页面内用启动器自己的确认弹窗二次确认（不再弹系统 MessageBox，确认框叠在冒险工具箱上层、不关闭工具箱）：先做一次 WAL checkpoint，把当前存档改名成 `DNFLocalServer-yyyyMMddHHmmss.sqlite3.temp.backup`（只移动主库，sidecar 直接删除），再把所选备份复制到存档位置；复制失败会把临时备份挪回原位。临时备份超过 72 小时后在下次备份或恢复时删除。操作行右侧的「删除所选备份」也走同一个确认弹窗，未选中备份时点击没有反应；确认后删除文件和它的 `-wal`/`-shm`。存档路径按与 Host 相同的配置顺序读取（`server.json` 被 `local.json` 覆盖），不再误用旧的 `saves/standalone.sqlite`。
 
 主界面「快捷工具 → 使用说明」和右上角「使用帮助」打开同一份说明，按“第一次使用 / 存档与备份 / 快捷工具 / 设置与常见问题”分区，内容可滚动；不再有“加入内测社区”入口。
 
 ## GM 工具与客户端目录
 
-首次打开未配置有效客户端时，会说明目录要求并打开选择框。必须选择直接包含 DNF.exe、Script.pvf、配套 DLL 和 ImagePacks2 / Music / SoundPacks 的完整客户端根目录；缺少或为空的文件逐项提示，拒绝保存错误目录。取消后仍可使用登录器，启动游戏时再次引导选择。此处只检查目录完整性，实际版本兼容仍由启动入口的配套检查器验证；发布包也读取自身 config/client.local.json 的已有选择。
+首次打开未配置有效客户端时，会说明目录要求并打开选择框。必须选择直接包含 DNF.exe、Script.pvf、配套 DLL 和 ImagePacks2 / Music / SoundPacks 的完整客户端根目录；缺少或为空的文件逐项提示，拒绝保存错误目录。取消后仍可使用启动器，启动游戏时再次引导选择。此处只检查目录完整性，实际版本兼容仍由启动入口的配套检查器验证；发布包也读取自身 config/client.local.json 的已有选择。
 
 PVF 校验及 GM 索引在独立子进程和后台任务中加载，不占用启动任务状态，可与服务端启动同时进行；加载期间只禁用 GM 发放。切换目录先取消并等待上一索引进程退出，防止旧结果覆盖新目录；关闭窗口时取消并回收索引进程。启动时仅在源码模式离线读取 HEAD，不执行发布包在线更新检查。
 
-左侧导航固定提供“GM 工具”和“同步服务端最新代码”，不再显示空的悬浮工具箱。GM 页面显示当前客户端目录；登录器启动时自动加载已选客户端的名称索引，打开 GM 页面时刷新角色列表，也可更换目录或重新解析。目录优先级为显式启动参数、项目运行配置（含环境变量覆盖）、登录器保存的目录。源码模式只将本项目的 `Server` 目录交给索引器，索引输出按项目隔离；切换客户端时清除旧目录的搜索结果和角色列表。
+左侧导航固定提供“GM 工具”和“同步服务端最新代码”，不再显示空的悬浮工具箱。GM 页面显示当前客户端目录；启动器启动时自动加载已选客户端的名称索引，打开 GM 页面时刷新角色列表，也可更换目录或重新解析。目录优先级为显式启动参数、项目运行配置（含环境变量覆盖）、启动器保存的目录。源码模式只将本项目的 `Server` 目录交给索引器，索引输出按项目隔离；切换客户端时清除旧目录的搜索结果和角色列表。
 
 支持物品名称的部分匹配、空格分隔的多个关键词，以及 ID / 路径搜索；结果显示名称、ID、类别和资源路径，完整匹配优先。超过 200 项显示总数并提示缩小范围。名称目录保存在 `.DNF110CNLauncher/catalogs/<项目标识>/item-index.json`，绑定 PVF 内容 SHA-256、客户端解析配置摘要及解析器版本；每次加载核对内容，匹配则复用，变更或损坏则原子重建。内存字符索引按候选集合搜索，切换客户端时替换；没有名称的条目仍可按 ID / 路径查找。每个项目保留一份当前索引；上限为 60 万条、64 Mi 字符和 256 MiB 文件，单项名称最多 4096 字符，超限明确拒绝或将异常名称保留为无名项。索引是可删除重建的资源投影，不包含玩家存档。
 
-角色列表只读服务端配置的 MySQL 逻辑库。页面分别显示健康空库、尚未激活和库身份变化。名单绑定逻辑库 ID，发放请求沿用该 ID。账号须有 GM 权限。角色在线且在城镇时立即投递；服务端未启动或目标角色离线时，将稳定操作编号、目标角色和发放参数写入 `Server/runtime/gm-mail-outbox/<逻辑库ID>`（发布包为根目录 `runtime/gm-mail-outbox/<逻辑库ID>`），提示“离线投递已保存”。角色上线进入城镇后自动经过现有角色队列和邮件事务投递，不在离线时直接修改玩家数据库。成功提示包含目标角色、物品、数量和邮件号，确认永久收据后才报告成功；本次登录器会话中结果未确认的邮件必须用原参数重试，复用同一操作编号。角色重选、新建后重新打开 GM 页面刷新列表。装备数量为 1，道具数量遵守 PVF 堆叠上限；不支持的特殊实例由服务端拒绝。小晶体和灵魂共 12 类共享材料在邮件领取后进入账号固定共享槽，可跨角色读取；普通武器、称号、材料、配方、徽章、符文来源及宠物消耗品沿已支持附件规则发放。时装、宠物及宠物装备仍须使用游戏内 GM 专用发放，普通邮件入口明确拒绝。游戏内邮件显示和领取由用户验收。
+角色列表只读服务端配置的 MySQL 逻辑库。页面分别显示健康空库、尚未激活和库身份变化。名单绑定逻辑库 ID，发放请求沿用该 ID。账号须有 GM 权限。角色在线且在城镇时立即投递；服务端未启动或目标角色离线时，将稳定操作编号、目标角色和发放参数写入 `Server/runtime/gm-mail-outbox/<逻辑库ID>`（发布包为根目录 `runtime/gm-mail-outbox/<逻辑库ID>`），提示“离线投递已保存”。角色上线进入城镇后自动经过现有角色队列和邮件事务投递，不在离线时直接修改玩家数据库。成功提示包含目标角色、物品、数量和邮件号，确认永久收据后才报告成功；本次启动器会话中结果未确认的邮件必须用原参数重试，复用同一操作编号。角色重选、新建后重新打开 GM 页面刷新列表。装备数量为 1，道具数量遵守 PVF 堆叠上限；不支持的特殊实例由服务端拒绝。小晶体和灵魂共 12 类共享材料在邮件领取后进入账号固定共享槽，可跨角色读取；普通武器、称号、材料、配方、徽章、符文来源及宠物消耗品沿已支持附件规则发放。时装、宠物及宠物装备仍须使用游戏内 GM 专用发放，普通邮件入口明确拒绝。游戏内邮件显示和领取由用户验收。
 
 验证：`powershell -NoProfile -File Tool/Test-LauncherUIGm.ps1`、`node Tool/Test-LauncherUIFrontend.cjs`，以及 `Tool/Commands/TEST.bat --group GmItemCatalogTests,LocalGmHostTests --case "GM name catalog" --case "GM launcher mail"`。均不启动客户端。实际 PVF 与共享仓库回归可用 `Tool/Commands/TEST.bat --suite full --group LocalGmHostTests,LocalGmGameTests,SharedMaterialRulesTests,SharedMaterialStorageTests,SharedMaterialSourcesTests,SharedMaterialResourceTests`，只读实际资源、使用独立测试库。
 
@@ -75,21 +87,21 @@ PVF 校验及 GM 索引在独立子进程和后台任务中加载，不占用启
 
 演练通过不会替换或切换当前玩家存档；实际原库回退、单账号导入、新库切换不在本批支持范围。目标成功后已不为空，再点演练会拒绝；失败目标也保留检查，不自动清空重试。配套程序、资源和配置须另行保留。`-DryRun` 只核对配置/所选清单并返回来源和目标，不打开 MySQL、不创建备份。
 
-验证：`powershell -NoProfile -File Tool/Test-LocalSaveManagement.ps1`、`node Tool/Test-LauncherUIFrontend.cjs`、LauncherUI Release 构建，以及 `Tool/Test-LocalSaveMySql.ps1 -ConfigPath <受限测试配置> -RehearsalProfilePath <专属隔离目标说明>`。真实 MySQL 探针复用现有随机 schema 夹具创建带角色、物品和邮件的活动源库，校验干运行、配置变化拒绝、整库导出、跨实例恢复、重复/篡改拒绝、源库再次导出不变；专属目标恢复后保留供检查。未启动游戏或桌面登录器，实际页面操作为 `NOT_OBSERVED`。
+验证：`powershell -NoProfile -File Tool/Test-LocalSaveManagement.ps1`、`node Tool/Test-LauncherUIFrontend.cjs`、LauncherUI Release 构建，以及 `Tool/Test-LocalSaveMySql.ps1 -ConfigPath <受限测试配置> -RehearsalProfilePath <专属隔离目标说明>`。真实 MySQL 探针复用现有随机 schema 夹具创建带角色、物品和邮件的活动源库，校验干运行、配置变化拒绝、整库导出、跨实例恢复、重复/篡改拒绝、源库再次导出不变；专属目标恢复后保留供检查。未启动游戏或桌面启动器，实际页面操作为 `NOT_OBSERVED`。
 
 ## 源码版同步服务端最新代码
 
-点击左侧“同步服务端最新代码”打开独立窗口，可缩放、最大化；重复点击会回到已有窗口。窗口展示项目与客户端目录、本地分支、origin 目标分支、登录器版本、服务端状态及检查时间。本机 HEAD 在启动时离线读取，点击“检查更新”获取 origin 的最新提交信息（不修改当前源码），查看待更新列表后点击“同步并编译启动”。每条提交显示短哈希和标题，可展开完整哈希、作者、时间及完整说明；远端新增和本地独有提交分别列出，不截断历史。更新后列表标记为“本次更新”，当前 HEAD 切换为实际应用的提交。检查后本机 HEAD、跟踪分支或远端目标变化时停止同步，要求重新检查。
+点击左侧“同步服务端最新代码”打开独立窗口，可缩放、最大化；重复点击会回到已有窗口。窗口展示项目与客户端目录、本地分支、origin 目标分支、启动器版本、服务端状态及检查时间。本机 HEAD 在启动时离线读取，点击“检查更新”获取 origin 的最新提交信息（不修改当前源码），查看待更新列表后点击“同步并编译启动”。每条提交显示短哈希和标题，可展开完整哈希、作者、时间及完整说明；远端新增和本地独有提交分别列出，不截断历史。更新后列表标记为“本次更新”，当前 HEAD 切换为实际应用的提交。检查后本机 HEAD、跟踪分支或远端目标变化时停止同步，要求重新检查。
 
-独立窗口同时展示目标提交完整说明、两个版本之间的文件增删改，以及检查时的暂存区、工作区和未跟踪文件快照。重命名按删除与新增显示，忽略文件不列入；这些快照不是持续刷新的工作区状态。操作记录路径及备份恢复引用在生成后显示，失败可展开完整错误。关闭同步窗口不会取消任务，再次打开继续查看；窗口共用登录器现有任务状态，不另起同步进程。发布包模式明确提示不支持源码同步，发布包在线更新检测及下载安装入口已停用。
+独立窗口同时展示目标提交完整说明、两个版本之间的文件增删改，以及检查时的暂存区、工作区和未跟踪文件快照。重命名按删除与新增显示，忽略文件不列入；这些快照不是持续刷新的工作区状态。操作记录路径及备份恢复引用在生成后显示，失败可展开完整错误。关闭同步窗口不会取消任务，再次打开继续查看；窗口共用启动器现有任务状态，不另起同步进程。发布包模式明确提示不支持源码同步，发布包在线更新检测及下载安装入口已停用。
 
-同步页显示当前阶段、经过时间和 Git 实际下载进度；没有可计算的整体百分比时使用不定进度条。覆盖连接检查、下载、备份、应用源码、编译登录器/客户端工具/服务端及启动等待。网络失败保留本机 HEAD，提示检查网络、权限和 Git 代理/VPN；检查过程可取消，失败后可重新检查。源码版不读取 Release ZIP 更新清单，也不自动拉取代码；普通“启动游戏”继续使用本地代码。
+同步页显示当前阶段、经过时间和 Git 实际下载进度；没有可计算的整体百分比时使用不定进度条。覆盖连接检查、下载、备份、应用源码、编译启动器/客户端工具/服务端及启动等待。网络失败保留本机 HEAD，提示检查网络、权限和 Git 代理/VPN；检查过程可取消，失败后可重新检查。源码版不读取 Release ZIP 更新清单，也不自动拉取代码；普通“启动游戏”继续使用本地代码。
 
-同步复用 `Tool/Local-Run.ps1 -Mode BuildRun -NonInteractive -SyncOrigin`：持有现有启动锁并关闭本项目旧游戏会话，强制 fetch 当前分支跟踪的 origin 分支；没有 origin 跟踪设置时使用 origin 上的同名分支。随后保存原 HEAD 及暂存、未暂存、未跟踪文件的恢复引用，将源码对齐远端提交，编译登录器、配套工具与服务端并启动游戏。不会自动合并本地改动，也不推送远端。正在运行的登录器保留到本次启动结束，新登录器产物下次打开生效。
+同步复用 `Tool/Local-Run.ps1 -Mode BuildRun -NonInteractive -SyncOrigin`：持有现有启动锁并关闭本项目旧游戏会话，强制 fetch 当前分支跟踪的 origin 分支；没有 origin 跟踪设置时使用 origin 上的同名分支。随后保存原 HEAD 及暂存、未暂存、未跟踪文件的恢复引用，将源码对齐远端提交，编译启动器、配套工具与服务端并启动游戏。不会自动合并本地改动，也不推送远端。正在运行的启动器保留到本次启动结束，新启动器产物下次打开生效。
 
 本机 `local.json`、忽略的 PVF 和运行存档原位保留，不执行 `git clean`。远端文件与本地保留文件冲突、远端包含运行数据、分离 HEAD、正在合并/变基或拉取失败时停止；编译或启动失败也不会报告同步启动成功。Git 单步超时三分钟后终止该子进程树。恢复及失败记录保存在 `Work/OriginSync/<时间及标识>/sync.json`，其中 `BackupRef` 保留原提交，`WorktreeRef` 保留原暂存区、工作区和未跟踪文件。恢复时先关闭游戏和服务端，从 `BackupRef` 建立恢复分支，再按需执行 `git stash apply --index <WorktreeRef>`，不要把恢复内容自动叠加到新的线上代码上。
 
-**尚未推送到 origin 的本地修复也会进入恢复副本。** 若希望同步服务端最新代码后继续包含这些修复，应先按项目发布流程将其合入 origin；登录器不会代为上传。
+**尚未推送到 origin 的本地修复也会进入恢复副本。** 若希望同步服务端最新代码后继续包含这些修复，应先按项目发布流程将其合入 origin；启动器不会代为上传。
 
 ## 日志与发布包更新
 

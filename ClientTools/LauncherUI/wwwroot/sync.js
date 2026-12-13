@@ -26,7 +26,7 @@
     $('sync-mode').textContent = supported ? '源码模式 · origin' : '发布包模式';
     $('sync-unavailable').hidden = supported;
     $('sync-root').textContent = next.root || '—';
-    $('sync-client').textContent = next.client || '尚未选择，请在登录器中选择客户端目录';
+    $('sync-client').textContent = next.client || '尚未选择，请在启动器中选择客户端目录';
     $('sync-branch').textContent = report.localBranch || '尚未读取';
     $('sync-tracking').textContent = report.branch ? 'origin/' + report.branch.replace(/^refs\/heads\//, '') : '尚未读取';
     $('sync-version').textContent = next.version || '—';
@@ -47,7 +47,7 @@
     $('sync-error-details').hidden = !report.error; $('sync-error').textContent = report.error || '';
     $('sync-refresh').disabled = !supported || !!next.busy;
     $('sync-apply').disabled = !supported || !!next.busy || !report.canSync;
-    $('sync-hint').textContent = next.originBusy ? '任务进行中；关闭此窗口后任务仍会继续，可从登录器重新打开查看。' : next.busy ? '登录器正在执行其他任务，完成后可检查或同步。' : '先检查并确认目标版本，再同步。访问 origin 可能需要为 Git 配置代理。';
+    $('sync-hint').textContent = next.originBusy ? '任务进行中；关闭此窗口后任务仍会继续，可从启动器重新打开查看。' : next.busy ? '启动器正在执行其他任务，完成后可检查或同步。' : '先检查并确认目标版本，再同步。访问 origin 可能需要为 Git 配置代理。';
   }
   $('sync-refresh').addEventListener('click', () => { $('sync-message').hidden = true; send('sync-check'); });
   $('sync-apply').addEventListener('click', () => { $('sync-message').hidden = true; send('sync-apply'); });

@@ -534,3 +534,66 @@ AdventureEconomyReady Offers=36 MaximumLevel=50 ClientUI=NOT_OBSERVED
 - 流光提速后的观感。
 - 游戏内恢复/删除备份的实际效果。
 - 0.1.3 包在新目录首次启动（选客户端 → 开始游戏）。
+
+## 第十五轮：分散构建、控制器入口与启动器字样
+
+用户确认 0.1.3 后要求：启动器不再固定打成单一文件，提供可选常规/单一文件构建（默认分散构建）；分散构建时游戏目录只保留 `Client`、`Server`、`LauncherUI`、`DNF110CNLauncherUI.exe` 四项，启动时不再解包资源；同时把界面和代码里的「登录器/登陆器」统一改成「启动器」。本轮只改代码和运行目录，版本号与打包等用户验收后再定。
+
+### 构建命令
+
+新增 `Tool/Build-Launcher.ps1`，默认分散构建：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Tool\Build-Launcher.ps1                 # 分散构建
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Tool\Build-Launcher.ps1 -Mode Single    # 单一文件
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Tool\Build-Launcher.ps1 -Target <游戏目录>
+```
+
+参数：`-Mode Split|Single`（默认 Split）、`-Output`（默认 `dist/launcher-<模式>-<时间>`）、`-Target`（装进游戏目录，保留 `LauncherUI` 里的设置/缓存/日志）、`-Version`、`-Force`。
+
+### 分散构建布局
+
+```
+<游戏目录>\
+  Client\                     客户端（用户提供）
+  Server\                     单机服务端
+  LauncherUI\                 启动器自己的东西
+    app\                      程序、依赖和 .NET 运行时（自包含）
+    ui\                       界面文件（散文件，启动时直接读）
+    settings.json / catalogs\ / logs\ / webview2\
+  DNF110CNLauncherUI.exe      控制器入口（自包含裁剪单文件，约 12.9 MB）
+```
+
+- 入口 exe 只做一件事：带上 `--root <游戏目录>` 启动 `LauncherUI\app\DNF110CNLauncherUI.exe`，然后退出；找不到程序时用系统消息框提示。它是新的 `ClientTools/LauncherEntry` 工程，裁剪 + 不变全球化，不依赖目标机器的 .NET。
+- 分散构建发布会传 `-p:EmbedLauncherUi=false`，界面资源不嵌进程序；`LauncherUiAssets.ResolveUiRoot()` 发现 `LauncherUI\ui\index.html` 就直接用，**启动时不再解包**（运行后 `ui` 下没有 `.stamp`）。单一文件构建仍嵌入界面并按摘要释放。
+- 程序仍在 `LauncherUI\app`，`LauncherPaths` 识别这一层：状态目录取上一级 `LauncherUI`，与单一文件布局一致。
+
+### 状态目录改名与旧数据
+
+- `LauncherPaths.DirectoryName` 从 `.DNF110CNLauncher` 改为 `LauncherUI`。
+- 首次启动时，如果同级还有旧 `.DNF110CNLauncher`，直接改名为 `LauncherUI`；新目录已存在（分散构建升级）时，把 `settings.json`、`standalone-account.json`、`catalogs`、`logs` 补齐进去；旧 `%LOCALAPPDATA%\S9A1\LauncherUI` 只补缺，不覆盖同目录下更新的设置。
+
+### 顺带修复
+
+- **服务端目录解析用错根**：分散构建时 `AppContext.BaseDirectory` 是 `LauncherUI\app`，`GetStatus`/`ApplyKnown110Paths` 原来拿它算默认 `Server`，会得到 `LauncherUI\app\Server`，启动器显示「未找到单机服务端」。改为统一用 `--root` 解析出的游戏目录。
+- **空存档路径崩溃**：服务端无效时存档路径为空，`StandaloneSavesView` 仍去列备份，`Path.GetFullPath("")` 抛异常，启动时弹出「操作失败」。`StandaloneSaveBackup` 的列表方法对空路径返回空列表。
+- **启动异常日志**：`Program.Main` 捕获启动阶段异常并写 exe 旁的 `startup-error.log`，再继续抛出。
+
+### 字样统一
+
+启动器界面、帮助、提示、代码注释和 `ClientTools/LauncherUI/README.md` 里的「登录器」「登陆器」统一改为「启动器」，共 132 处；归档更新记录里的历史文件名 `台改登录器.exe` 保留原样（那是当时真实文件名）。加载文案改为「正在加载启动器……」。
+
+### 本轮验证
+
+- `Tool/Build-Launcher.ps1` 两种模式都能发布：分散构建产出 `DNF110CNLauncherUI.exe`（12.9 MB）+ `LauncherUI\app`（约 113 MB）+ `LauncherUI\ui`；单一文件构建产出一个约 61.8 MB 的 exe。
+- 分散构建装到 `J:\DNF\WinServer110-SQLite-20261212`：`.DNF110CNLauncher` 改名为 `LauncherUI`，入口启动 `LauncherUI\app\DNF110CNLauncherUI.exe --root J:\DNF\...`，窗口标题为 `DNF 110CN · 本地启动器`，UI Automation 能读到首屏；设置页显示 `J:\DNF\WinServer110-SQLite-20261212\Server` 和客户端 `Script.pvf`，没有「未找到服务端」或启动异常；`LauncherUI\ui` 下没有 `.stamp`。
+- 抓图确认分散构建的启动遮罩显示「正在加载启动器……」和流光效果（2880×1638）。
+- 单一文件构建放到 `J:\DNF\single-test-game` 运行正常，自动创建 `LauncherUI`（含 ui/settings/webview2/logs），把同级旧 `.DNF110CNLauncher` 改名并沿用其中的 `settings.json`。
+- 说明：本轮排查中，从仓库工作区（`G:\code\110cn`）直接运行自包含 exe 会因本机沙箱限制无法写 `%TEMP%` 而启动失败；同一 exe 放到 `J:\` 下正常。这是本机测试环境限制，不是构建产物问题，部署和验收都在 `J:\` 下进行。
+
+### 待验收
+
+- 游戏目录四项布局、控制器入口双击启动、启动速度（不再解包）。
+- 界面与提示里的「启动器」字样是否符合预期。
+- 单一文件模式是否仍需要保留（供分发时选择）。
+- 验收通过后再定版本号并重新打包。

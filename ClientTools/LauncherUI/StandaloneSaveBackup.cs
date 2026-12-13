@@ -35,15 +35,15 @@ internal static partial class StandaloneSaveBackup
 
     /// <summary>存档目录里所有 <c>.backup</c> 文件（正式备份与临时备份），按文件名里的时间从新到旧。</summary>
     internal static FileInfo[] ListBackups(string savePath)
-        => ListByPattern(FolderFor(savePath), BackupName(), "*.backup");
+        => string.IsNullOrWhiteSpace(savePath) ? [] : ListByPattern(FolderFor(savePath), BackupName(), "*.backup");
 
     /// <summary>只列正式备份（定时/手动），轮换上限按它计数。</summary>
     internal static FileInfo[] ListRegularBackups(string savePath)
-        => ListByPattern(FolderFor(savePath), RegularName(), "*.backup");
+        => string.IsNullOrWhiteSpace(savePath) ? [] : ListByPattern(FolderFor(savePath), RegularName(), "*.backup");
 
     /// <summary>恢复前留下的临时备份，按时间从新到旧。</summary>
     internal static FileInfo[] ListTempBackups(string savePath)
-        => ListByPattern(FolderFor(savePath), TempName(), "*.backup");
+        => string.IsNullOrWhiteSpace(savePath) ? [] : ListByPattern(FolderFor(savePath), TempName(), "*.backup");
 
     [GeneratedRegex(@"^DNFLocalServer-(\d{12}|\d{14})\.sqlite3\.backup$", RegexOptions.IgnoreCase)]
     private static partial Regex RegularName();

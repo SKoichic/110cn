@@ -5,8 +5,8 @@ using System.Text.Json.Nodes;
 namespace S9A1.LauncherUI;
 
 /// <summary>
-/// 登录器与服务端共用的那一份配置：<c>&lt;服务端&gt;/config/local.json</c>。
-/// 登录器只负责把「客户端目录」写进 <c>Resources:ClientDirectory</c>，
+/// 启动器与服务端共用的那一份配置：<c>&lt;服务端&gt;/config/local.json</c>。
+/// 启动器只负责把「客户端目录」写进 <c>Resources:ClientDirectory</c>，
 /// 服务端据此直接读取该目录下的 <c>Script.pvf</c> 与同目录 <c>sk.dat</c>，不再复制一份到服务端。
 /// 其它键（存储、端口、账号白名单等）原样保留，由服务端自己维护。
 /// </summary>

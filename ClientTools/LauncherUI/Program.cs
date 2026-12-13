@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Drawing.Drawing2D;
 using System.IO.Compression;
 using System.Net;
 using System.Security.Cryptography;
@@ -27,10 +28,13 @@ internal sealed partial class LauncherForm : Form
     private static string CurrentVersionText => CurrentVersion.ToString(3);
     private static readonly Color ShellBackground = Color.FromArgb(11, 13, 22);
     private readonly WebView2 view = new() { Dock = DockStyle.Fill };
-    private readonly Panel loader = new() { Dock = DockStyle.Fill, BackColor = ShellBackground };
-    private readonly Label loadingLabel = new();
-    private readonly System.Windows.Forms.Timer loadingTimer = new() { Interval = 60 };
-    private int loadingPhase;
+    private readonly Panel loader = new LoadingPanel { Dock = DockStyle.Fill, BackColor = ShellBackground };
+    private readonly Font loadingFont = new("Microsoft YaHei UI", 28F, FontStyle.Regular, GraphicsUnit.Point);
+    private readonly Font loadingErrorFont = new("Microsoft YaHei UI", 18F, FontStyle.Regular, GraphicsUnit.Point);
+    private readonly System.Windows.Forms.Timer loadingTimer = new() { Interval = 45 };
+    private string loadingText = "正在启动登陆器……";
+    private bool loadingError;
+    private double shimmerBand;
     private TaskCompletionSource<bool>? pendingConfirm;
     private string confirmId = "";
     private readonly string settingsPath = LauncherPaths.SettingsPath;
@@ -148,7 +152,15 @@ internal sealed partial class LauncherForm : Form
             catch { }
             try { instanceMutex.ReleaseMutex(); } catch { }
             instanceMutex.Dispose();
+            loadingFont.Dispose();
+            loadingErrorFont.Dispose();
         };
+    }
+
+    /// <summary>启动遮罩用的面板；双缓冲避免流光动画闪烁。</summary>
+    private sealed class LoadingPanel : Panel
+    {
+        public LoadingPanel() => DoubleBuffered = true;
     }
 
     private static string ResolveRoot(string[] args)
@@ -229,41 +241,102 @@ internal sealed partial class LauncherForm : Form
     /// <summary>用一块不透明的深色遮罩盖住尚未渲染的 WebView2，避免窗口打开后先露出一段空白。</summary>
     private void ShowLoadingCover()
     {
-        loadingLabel.Dock = DockStyle.Fill;
-        loadingLabel.TextAlign = ContentAlignment.MiddleCenter;
-        loadingLabel.ForeColor = Color.FromArgb(0xde, 0xc7, 0x9c);
-        loadingLabel.BackColor = Color.Transparent;
-        // 用户要求比原来大 3 倍：12pt → 36pt。
-        loadingLabel.Font = new Font("Microsoft YaHei UI", 36F, FontStyle.Regular, GraphicsUnit.Point);
-        loadingLabel.Text = "正在启动登陆器";
-        loader.Controls.Add(loadingLabel);
+        loadingText = "正在启动登陆器……";
+        loadingError = false;
+        shimmerBand = 0;
+        loader.Paint += DrawLoadingCover;
         Controls.Add(loader);
         loader.BringToFront();
-        loadingPhase = 0;
         loadingTimer.Start();
     }
 
-    /// <summary>启动遮罩的动态效果：文字颜色呼吸渐变，末尾省略号循环增减。</summary>
+    /// <summary>启动文字用流光效果：颜色带随时间横向流动，叠加一条明暗光带，像正在载入。</summary>
     private void AnimateLoadingCover()
     {
         if (loader.IsDisposed) return;
-        loadingPhase += 1;
-        double pulse = (Math.Sin(loadingPhase * 0.18) + 1) / 2;
-        loadingLabel.ForeColor = Color.FromArgb(
-            (int)Math.Round(0xde + (0xf7 - 0xde) * pulse),
-            (int)Math.Round(0xc7 + (0xe2 - 0xc7) * pulse),
-            (int)Math.Round(0x9c + (0xc0 - 0x9c) * pulse));
-        int dots = (int)(loadingPhase / 6) % 4;
-        loadingLabel.Text = "正在启动登陆器" + new string('…', dots);
+        shimmerBand += 0.014;
+        if (shimmerBand >= 1) shimmerBand -= 1;
+        loader.Invalidate();
+    }
+
+    private void DrawLoadingCover(object? sender, PaintEventArgs e)
+    {
+        Graphics graphics = e.Graphics;
+        graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        if (loadingError)
+        {
+            using var format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+            using var errorBrush = new SolidBrush(Color.FromArgb(0xf4, 0xa1, 0x9a));
+            var area = new RectangleF(loader.ClientSize.Width * 0.1f, loader.ClientSize.Height * 0.4f,
+                loader.ClientSize.Width * 0.8f, loader.ClientSize.Height * 0.2f);
+            graphics.DrawString(loadingText, loadingErrorFont, errorBrush, area, format);
+            return;
+        }
+
+        SizeF size = graphics.MeasureString(loadingText, loadingFont);
+        float x = (loader.ClientSize.Width - size.Width) / 2;
+        float y = (loader.ClientSize.Height - size.Height) / 2;
+        var bounds = new RectangleF(x, y, Math.Max(size.Width, 1), Math.Max(size.Height, 1));
+        const int stops = 40;
+        var colors = new Color[stops];
+        var positions = new float[stops];
+        for (int i = 0; i < stops; i++)
+        {
+            double t = (double)i / (stops - 1);
+            colors[i] = ShimmerColor(t);
+            positions[i] = (float)t;
+        }
+        using var brush = new LinearGradientBrush(bounds, colors[0], colors[stops - 1], LinearGradientMode.Horizontal)
+        {
+            InterpolationColors = new ColorBlend(stops) { Colors = colors, Positions = positions }
+        };
+        graphics.DrawString(loadingText, loadingFont, brush, x, y);
+    }
+
+    /// <summary>流光溢彩的取色：一组暖金—香槟白—冰蓝—淡紫—玫瑰的色带随 shimmerBand 横向流动，再叠一层明暗扫光。</summary>
+    private Color ShimmerColor(double position)
+    {
+        double shifted = position - shimmerBand;
+        shifted -= Math.Floor(shifted);
+        Color baseColor = SamplePalette(shifted);
+        double band = (Math.Sin(2 * Math.PI * (position - shimmerBand)) + 1) / 2;
+        double factor = 0.72 + 0.28 * band;
+        return Color.FromArgb(
+            Math.Clamp((int)Math.Round(baseColor.R * factor), 0, 255),
+            Math.Clamp((int)Math.Round(baseColor.G * factor), 0, 255),
+            Math.Clamp((int)Math.Round(baseColor.B * factor), 0, 255));
+    }
+
+    private static readonly Color[] ShimmerPalette =
+    [
+        Color.FromArgb(0xff, 0xc4, 0x6b),
+        Color.FromArgb(0xff, 0xf3, 0xd6),
+        Color.FromArgb(0x8f, 0xd6, 0xff),
+        Color.FromArgb(0xc2, 0xa5, 0xff),
+        Color.FromArgb(0xff, 0x9f, 0xc4),
+        Color.FromArgb(0xff, 0xd9, 0x8f),
+        Color.FromArgb(0xff, 0xc4, 0x6b)
+    ];
+
+    private static Color SamplePalette(double position)
+    {
+        double scaled = position * (ShimmerPalette.Length - 1);
+        int index = Math.Clamp((int)scaled, 0, ShimmerPalette.Length - 2);
+        double fraction = scaled - index;
+        Color from = ShimmerPalette[index], to = ShimmerPalette[index + 1];
+        return Color.FromArgb(
+            (int)Math.Round(from.R + (to.R - from.R) * fraction),
+            (int)Math.Round(from.G + (to.G - from.G) * fraction),
+            (int)Math.Round(from.B + (to.B - from.B) * fraction));
     }
 
     private void SetLoadingCoverText(string text)
     {
         if (loader.IsDisposed) return;
         loadingTimer.Stop();
-        loadingLabel.Font = new Font("Microsoft YaHei UI", 18F, FontStyle.Regular, GraphicsUnit.Point);
-        loadingLabel.ForeColor = Color.FromArgb(0xf4, 0xa1, 0x9a);
-        loadingLabel.Text = text;
+        loadingText = text;
+        loadingError = true;
+        loader.Invalidate();
     }
 
     private void HideLoadingCover()

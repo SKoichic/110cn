@@ -441,6 +441,7 @@ AdventureEconomyReady Offers=36 MaximumLevel=50 ClientUI=NOT_OBSERVED
 - 定时器实机验证：登录器 13:39:20 启动，13:54:21 自动生成第一份备份（15 分钟）。
 - 在恢复后的存档上启动 Host：15 秒 `FoundationReady`，`PvfSource` 仍指向客户端 `Script.pvf`，`--request-stop` 正常退出。
 - 登录器 Release 构建 0 警告 0 错误；本轮没有改服务端源码，服务端程序集未重建。
+- 部署到 `J:\DNF\WinServer110-SQLite-20261212` 的登录器为 0.1.2 单文件（64,839,710 字节，SHA256 `B904D716…00446FDD`，产品版本 `0.1.2+2633bd1`）。
 
 ### 待验收
 

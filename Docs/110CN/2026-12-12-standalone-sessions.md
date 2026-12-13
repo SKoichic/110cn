@@ -398,7 +398,7 @@ AdventureEconomyReady Offers=36 MaximumLevel=50 ClientUI=NOT_OBSERVED
 
 - Server Release 构建 0 警告 0 错误；`Server/BUILD.ps1` 生成 `build-verified.json` 与执行收据（开头 Reuse 步骤打出的“Framework source differs”是旧构建不可复用，随后已完整重编）。
 - `TEST.bat` 默认 smoke 24/24，7838 断言。
-- 部署到 `J:\DNF\WinServer110-SQLite-20261212`：替换 Host/Infrastructure/Game/Protocol 四个程序集和登录器（0.1.1 单文件 63,642,955 字节，SHA256 `3693BA3D…D31A2B79`，产品版本 `0.1.1+94c9426`）。
+- 部署到 `J:\DNF\WinServer110-SQLite-20261212`：替换 Host/Infrastructure/Game/Protocol 四个程序集和登录器（0.1.1 单文件 63,642,955 字节，SHA256 `8870ED6A…77A21D1`，产品版本 `0.1.1+7ec09e1`）。
 - 新登录器首次启动即把 `Resources:ClientDirectory` 写进该目录的 `config/local.json`（其它键原样保留）。手动启动 Host 后日志给出 `PvfSource: J:\DNF\WinServer110-SQLite-20261212\Client\Script.pvf`、PVF 472886520 字节，19 秒到 `FoundationReady`，`--request-stop` 正常 `ServerRunStopped`，没有残留进程。
 - 登录器打开后 UI Automation 能读到首屏 DOM（「开始游戏」「本地服务未启动」等）且没有「正在加载界面…」，说明遮罩已按预期撤掉；设置页排版按上面的矩形逐项核对。
 - `Tool/Test-LauncherUIFrontend.cjs` 仍是既有失败：`launcher.js` 引用 `#confirm`，当前 `index.html` 没有这个 id，HEAD 同样如此，与本轮改动无关。

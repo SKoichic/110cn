@@ -478,6 +478,7 @@ AdventureEconomyReady Offers=36 MaximumLevel=50 ClientUI=NOT_OBSERVED
 - 0.1.2 包核对：登录器哈希与验收版本一致；`Server\saves` 为空、无 `runtime`、`config/local.json` 无 `Resources:ClientDirectory`；zip 可打开（365 项）。
 - 实机：启动动效四段文本；手动备份与恢复生成的正式/临时备份都是四位年份；混合新旧命名时列表顺序正确；自绘确认弹窗完整走通。
 - 运行时目录已更新为 0.1.3；0.1.2 包保持原样，供已验收版本留档。
+- 部署到 `J:\DNF\WinServer110-SQLite-20261212` 的登录器为 0.1.3 单文件（64,847,390 字节，SHA256 `A9286885…D01873CF`，产品版本 `0.1.3+6bff5f9`）。
 
 ### 待验收
 

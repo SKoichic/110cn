@@ -10,7 +10,7 @@
     <ApplicationIcon>wwwroot\assets\DNF.ico</ApplicationIcon>
     <AssemblyName>DNF110CNLauncherUI</AssemblyName>
     <RootNamespace>S9A1.LauncherUI</RootNamespace>
-    <Version>0.1.3</Version>
+    <Version>0.1.4</Version>
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>

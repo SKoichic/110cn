@@ -597,3 +597,35 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\Tool\Build-Launcher.ps1 -T
 - 界面与提示里的「启动器」字样是否符合预期。
 - 单一文件模式是否仍需要保留（供分发时选择）。
 - 验收通过后再定版本号并重新打包。
+
+## 第十六轮：任务栏图标修复与 0.1.4 启动器包
+
+用户验收分散构建后要求修任务栏图标，并打一份解包版和一份单文件版启动器放到 `dist`，版本号定为 0.1.4。
+
+### 任务栏图标
+
+分散构建把界面资源放在 `LauncherUI\ui`、不再嵌进程序，但 `LauncherIcon.Load()` 只查嵌入资源，取不到就返回 null，窗口没有设置图标，任务栏只能显示系统通用图标。单一文件构建因为带着嵌入资源，所以之前正常。
+
+修复：按顺序取图标——嵌入资源（单一文件）→ `LauncherUI\ui\assets\DNF.ico`（分散构建）→ exe 自带的关联图标（兜底）。实测窗口的 `WM_GETICON` 大图标 48×48、小图标 16×16 都是 DNF 图标；任务栏截图里也能看到 DNF 图标。
+
+### 0.1.4 启动器包（dist）
+
+`LauncherUI.csproj` 和 `LauncherEntry.csproj` 的版本号改为 `0.1.4`，用 `Tool/Build-Launcher.ps1` 打出两份：
+
+| 目录 | 内容 | 大小 |
+| --- | --- | --- |
+| `dist/DNF110CNLauncherUI-0.1.4-split` | `DNF110CNLauncherUI.exe`（入口）+ `LauncherUI\app` + `LauncherUI\ui` + `版本说明.txt` | 约 144.6 MB |
+| `dist/DNF110CNLauncherUI-0.1.4-single` | `DNF110CNLauncherUI.exe`（单文件）+ `版本说明.txt` | 约 61.8 MB |
+
+两份都另存了同名 zip（`dist/DNF110CNLauncherUI-0.1.4-split.zip`、`-single.zip`）。启动器包只含启动器本身，放到游戏目录（与 `Client`、`Server` 同级）即可使用；服务端和单机包不在本次范围内。
+
+### 本轮验证
+
+- 两个工程 Release 构建 0 警告 0 错误；两份包的 exe 产品版本都是 `0.1.4`。
+- 解包版装进 `J:\DNF\WinServer110-SQLite-20261212` 后启动正常，窗口图标和任务栏图标都是 DNF。
+- 单文件版在 `J:\` 下可直接运行（会创建 `LauncherUI`）。
+
+### 待验收
+
+- 任务栏图标在双击控制器入口后是否正确显示。
+- 两份 dist 包的内容与用法（解包版四项布局、单文件版一个 exe）。

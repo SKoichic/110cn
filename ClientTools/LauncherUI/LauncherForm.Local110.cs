@@ -34,6 +34,19 @@ internal sealed partial class LauncherForm
         PushServerLogs();
     }
 
+    /// <summary>
+    /// 登录器与服务端共用 <c>Server/config/local.json</c>：把当前客户端目录写进 <c>Resources:ClientDirectory</c>，
+    /// 服务端启动时直接读取该目录的 <c>Script.pvf</c> 与 <c>sk.dat</c>。只对单机 SQLite 包生效。
+    /// </summary>
+    private void SyncSharedClientDirectory()
+    {
+        if (string.IsNullOrWhiteSpace(client)) return;
+        string serverDir = server110Status.ServerDirectory;
+        if (string.IsNullOrWhiteSpace(serverDir) || !Local110ServerController.IsValidServerPack(serverDir)) return;
+        if (!Local110ServerController.IsSqlitePack(serverDir)) return;
+        SharedServerConfig.WriteClientDirectory(Local110ServerController.HostRoot(serverDir), client);
+    }
+
     private async Task SetServer110Async(bool start)
     {
         if (busy || serverChanging) return;
@@ -341,6 +354,7 @@ internal sealed partial class LauncherForm
         serverPackDir = dialog.SelectedPath;
         SaveSettings();
         Refresh110Status();
+        SyncSharedClientDirectory();
         SendState();
         Toast("已更新单机服务端目录。");
     }

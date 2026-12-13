@@ -26,6 +26,7 @@ internal sealed partial class LauncherForm
             string? error = LauncherClientContext.ValidationError(dialog.SelectedPath);
             if (error is not null) { MessageBox.Show(this, error, "客户端目录无效，请重新选择", MessageBoxButtons.OK, MessageBoxIcon.Warning); continue; }
             client = Path.GetFullPath(dialog.SelectedPath); SaveSettings();
+            SyncSharedClientDirectory();
             stage = "客户端文件检查通过，可以启动游戏；GM 资源索引在后台加载。";
             _ = ScanClientResourcesAsync(); SendState(); SendPanelState(); break;
         }

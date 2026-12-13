@@ -49,7 +49,9 @@ public static class InputPreflight
             ClientFile("AntiCheatExpert/InGame/x64/ACE-PBC-Game64.dll"),false,
             "712A9CDB6C7F15385F131A66B6C20994EE0898020B59D500324A87DD1036E251",
             "7DA025E622F83A2646293C53FC211EDAE63A59C7A46BDE2FF332EFBA631FDD85");
-        var pvf=await Add("ServerPvf","Resources:Pvf",Resolve(effective.Settings["Resources:Pvf"]),true);
+        var pvf=await Add("ServerPvf",
+            effective.ClientResourceDirectory is null?"Resources:Pvf":"Resources:ClientDirectory/Script.pvf",
+            effective.PvfPath,true);
         var profile=await Add("ClientProfile","Resources:ClientProfile",effective.ClientProfilePath,true,ProfileSha256);
         var script=await Add("ChannelScript","Gameplay:ChannelScript",Resolve(gameplay.ChannelScript),true,ChannelSha256);
         try

@@ -29,7 +29,7 @@ Git提供配套sk.dat、资源解码profile及频道脚本，不提供Script.pvf
 
 ## 客户端目录
 
-源码仓库的一键启动先打开新版登录器，选择包含 DNF.exe 的完整客户端目录后点击“启动游戏”；同目录须包含 Script.pvf 及配套文件。`-NonInteractive` 与 `-ServerOnly` 直达原脚本流程。服务端缺少PVF时，从该目录校验并准备只读副本；两套工具缺失或损坏时自动成对构建并安装，准备失败就停止启动。也可从仓库根运行 `.\Tool\Commands\BUILD_CLIENT_TOOLS.bat -ClientDirectory '<完整客户端目录>'`，提前编译安装[启动器源码](../ClientTools/Launcher/README.md)和[资源兼容源码](../ClientTools/ResourceCompatibility/README.md)。安装前关闭该客户端。独立启动另复制[ClientTools](../ClientTools/README.md)中列出的工具文件到DNF.exe旁边，双击START_CLIENT.bat；一键启动不需要复制这些脚本。独立入口首次运行自动生成client-launch.local.json，已有配置保留。
+源码仓库的一键启动先打开新版登录器，选择包含 DNF.exe 的完整客户端目录后点击“启动游戏”；同目录须包含 Script.pvf 及配套文件。`-NonInteractive` 与 `-ServerOnly` 直达原脚本流程。单机 SQLite 服务端直接读取该目录的 Script.pvf 与同目录 sk.dat（登录器把目录写进 `Server/config/local.json` 的 `Resources:ClientDirectory`），不再复制 PVF 副本；两套工具缺失或损坏时自动成对构建并安装，准备失败就停止启动。也可从仓库根运行 `.\Tool\Commands\BUILD_CLIENT_TOOLS.bat -ClientDirectory '<完整客户端目录>'`，提前编译安装[启动器源码](../ClientTools/Launcher/README.md)和[资源兼容源码](../ClientTools/ResourceCompatibility/README.md)。安装前关闭该客户端。独立启动另复制[ClientTools](../ClientTools/README.md)中列出的工具文件到DNF.exe旁边，双击START_CLIENT.bat；一键启动不需要复制这些脚本。独立入口首次运行自动生成client-launch.local.json，已有配置保留。
 
 客户端脚本不读取服务器的local.json、PVF、源码、DLL、数据库或就绪文件。它只按客户端自己的配置连接已启动的服务器，服务端和客户端的配置不互相复制。启动器兼容投影写在客户端的client-start目录。
 

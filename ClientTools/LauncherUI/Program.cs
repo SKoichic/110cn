@@ -25,8 +25,13 @@ internal sealed partial class LauncherForm : Form
 
     private static readonly Version CurrentVersion = ResolveCurrentVersion();
     private static string CurrentVersionText => CurrentVersion.ToString(3);
+    private static readonly Color ShellBackground = Color.FromArgb(11, 13, 22);
     private readonly WebView2 view = new() { Dock = DockStyle.Fill };
+    private readonly Panel loader = new() { Dock = DockStyle.Fill, BackColor = ShellBackground };
+    private readonly Label loadingLabel = new();
     private readonly string settingsPath = LauncherPaths.SettingsPath;
+    private Task<CoreWebView2Environment>? environmentTask;
+    private Task<string>? uiRootTask;
 
     private readonly string root;
     private readonly LauncherStartup startup;
@@ -62,6 +67,8 @@ internal sealed partial class LauncherForm : Form
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterScreen;
         FitWindowToScreen();
+        BackColor = ShellBackground;
+        DoubleBuffered = true;
         root = ResolveRoot(args);
         startup = LauncherStartup.Parse(args);
         LauncherPaths.MigrateLegacy();
@@ -79,7 +86,14 @@ internal sealed partial class LauncherForm : Form
         if (string.IsNullOrWhiteSpace(client))
             client = LauncherClientContext.Resolve(root, null, client);
         Controls.Add(view);
+        ShowLoadingCover();
+        // 界面资源和 WebView2 环境与窗口显示并行准备，避免打开后先白屏一段时间。
+        view.DefaultBackgroundColor = ShellBackground;
+        uiRootTask = Task.Run(LauncherUiAssets.Materialize);
+        try { environmentTask = CoreWebView2Environment.CreateAsync(null, LauncherPaths.WebView2Path); }
+        catch { environmentTask = null; }
         Refresh110Status();
+        SyncSharedClientDirectory();
         serverTimer.Tick += (_, _) => RefreshServerStatus(); serverTimer.Start();
         originTimer.Tick += (_, _) => RefreshOriginReport();
         Shown += async (_, _) => await InitializeWebViewAsync();
@@ -174,26 +188,61 @@ internal sealed partial class LauncherForm : Form
     {
         try
         {
-            var userData = LauncherPaths.WebView2Path;
-            var env = await CoreWebView2Environment.CreateAsync(null, userData);
+            var env = environmentTask is null
+                ? await CoreWebView2Environment.CreateAsync(null, LauncherPaths.WebView2Path)
+                : await environmentTask;
+            string uiRoot = uiRootTask is null ? LauncherUiAssets.Materialize() : await uiRootTask;
             await view.EnsureCoreWebView2Async(env);
             var core = view.CoreWebView2;
             core.Settings.AreDefaultContextMenusEnabled = false;
             core.Settings.IsStatusBarEnabled = false;
             core.Settings.AreDevToolsEnabled = true;
-            LauncherUiAssets.Bind(core);
+            LauncherUiAssets.Bind(core, uiRoot);
             core.NavigationStarting += (_, e) =>
             {
                 if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out var uri) || uri.Scheme != "https" || uri.Host != "launcher.local") e.Cancel = true;
+            };
+            core.NavigationCompleted += (_, e) =>
+            {
+                if (e.IsSuccess) { HideLoadingCover(); return; }
+                SetLoadingCoverText("界面加载失败（" + e.WebErrorStatus + "），请关闭后重新打开登录器。");
             };
             core.WebMessageReceived += OnWebMessageReceived;
             core.Navigate("https://launcher.local/index.html");
         }
         catch (Exception ex)
         {
+            HideLoadingCover();
             ShowOperationFailure("WebView2 初始化失败：" + ex.Message, null, ex);
             Close();
         }
+    }
+
+    /// <summary>用一块不透明的深色遮罩盖住尚未渲染的 WebView2，避免窗口打开后先露出一段空白。</summary>
+    private void ShowLoadingCover()
+    {
+        loadingLabel.Dock = DockStyle.Fill;
+        loadingLabel.TextAlign = ContentAlignment.MiddleCenter;
+        loadingLabel.ForeColor = Color.FromArgb(0xde, 0xc7, 0x9c);
+        loadingLabel.BackColor = Color.Transparent;
+        loadingLabel.Font = new Font("Microsoft YaHei UI", 12F, FontStyle.Regular, GraphicsUnit.Point);
+        loadingLabel.Text = "正在加载界面…";
+        loader.Controls.Add(loadingLabel);
+        Controls.Add(loader);
+        loader.BringToFront();
+    }
+
+    private void SetLoadingCoverText(string text)
+    {
+        if (loader.IsDisposed) return;
+        loadingLabel.Text = text;
+    }
+
+    private void HideLoadingCover()
+    {
+        if (loader.IsDisposed) return;
+        Controls.Remove(loader);
+        loader.Dispose();
     }
 
     private void FitWindowToScreen()
@@ -201,7 +250,8 @@ internal sealed partial class LauncherForm : Form
         Rectangle area = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1280, 720);
         const double designW = 1600d, designH = 910d;
         double scale = Math.Min(area.Width * 0.94 / designW, area.Height * 0.94 / designH);
-        if (scale > 1.2) scale = 1.2;
+        // 4K 显示器上原先的 1.2 上限只有 1920×1092，界面偏小；上限提到 1.8（正好放大 50%）。
+        if (scale > 1.8) scale = 1.8;
         int width = (int)Math.Round(designW * scale);
         int height = (int)Math.Round(designH * scale);
         width = Math.Clamp(width, Math.Min(800, area.Width), area.Width);
@@ -266,6 +316,7 @@ internal sealed partial class LauncherForm : Form
                     Toast("单机存档请用备份、恢复和选择存档文件。");
                     break;
                 case "ready":
+                    HideLoadingCover();
                     Refresh110Status();
                     SendState(); SendPanelState(); SendMods110();
                     Send(new { type = "update", state = "unsupported", installed = "110CN 本地版", message = "本地登录器不检查在线更新。" });
@@ -583,7 +634,8 @@ internal sealed partial class LauncherForm : Form
                 gameHost = autoAddress ? localAddresses.Game : connectHost,
                 account = connectAccount,
                 channelPort = server110Status.ChannelPort,
-                gamePort = server110Status.GamePort
+                gamePort = server110Status.GamePort,
+                clientScriptPvf = string.IsNullOrWhiteSpace(client) ? "" : Path.Combine(client, "Script.pvf")
             },
             progress = busy ? new { text = stage, detail = stage, tone = "", working = stage } : null,
             serverButtons = new
@@ -620,16 +672,21 @@ internal sealed partial class LauncherForm : Form
     private object[] BuildPreflight(bool clientOk)
     {
         bool pack = Local110ServerController.IsValidServerPack(server110Status.ServerDirectory);
-        string pvf = string.IsNullOrWhiteSpace(server110Status.GameDirectory)
+        string clientPvf = string.IsNullOrWhiteSpace(client) ? "" : Path.Combine(client, "Script.pvf");
+        string clientSkDat = string.IsNullOrWhiteSpace(client) ? "" : Path.Combine(client, "sk.dat");
+        bool hasClientPvf = clientPvf.Length > 0 && File.Exists(clientPvf) && File.Exists(clientSkDat);
+        string bundledPvf = string.IsNullOrWhiteSpace(server110Status.GameDirectory)
             ? "" : Path.Combine(server110Status.GameDirectory, "Data", "Pvf", "Script.pvf");
-        bool hasPvf = pvf.Length > 0 && File.Exists(pvf);
+        bool hasBundledPvf = bundledPvf.Length > 0 && File.Exists(bundledPvf);
         return
         [
             new { name = "110CN 客户端", state = clientOk ? "ok" : "error", detail = clientOk ? client : "尚未选择包含 DNF.exe 的目录" },
             new { name = "单机服务端", state = pack ? "ok" : "error", detail = pack ? server110Status.ServerDirectory : "未找到登录器同目录的 Server 文件夹" },
             new { name = "频道端口", state = serverUp ? "ok" : "warn", detail = $"配置 {server110Status.ChannelPort}" + (serverUp ? "，正在监听" : "，服务端未启动") },
             new { name = "游戏端口", state = serverUp ? "ok" : "warn", detail = $"配置 {server110Status.GamePort}" + (Local110ServerController.IsPortListening(server110Status.GamePort) ? "，正在监听" : "，服务端未启动") },
-            new { name = "Script.pvf", state = hasPvf ? "ok" : "warn", detail = hasPvf ? "服务端已有 Script.pvf" : "启动时会尝试从客户端复制" }
+            new { name = "Script.pvf", state = hasClientPvf || hasBundledPvf ? "ok" : "error",
+                detail = hasClientPvf ? "服务端直接读取客户端目录的 Script.pvf 与 sk.dat"
+                    : hasBundledPvf ? "使用服务端自带的 Script.pvf 副本" : "客户端目录缺少 Script.pvf 或 sk.dat" }
         ];
     }
 

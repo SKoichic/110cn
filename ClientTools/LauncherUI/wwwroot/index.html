@@ -193,23 +193,28 @@
         <div class="settings-content">
           <section data-page="game">
             <h3>游戏</h3>
-            <div class="form-grid" data-player-only hidden>
-              <label for="selected-client">客户端</label><input id="selected-client" readonly placeholder="选择客户端"><button class="panel-button" data-action="choose-client">选择</button>
-            </div>
-            <div class="setting-card">
-              <div class="setting-stack">
-                <strong>单机服务端</strong>
-                <p class="path-value" id="standalone-server">登录器同目录的 Server 文件夹</p>
-                <p class="panel-hint" id="standalone-endpoint"></p>
+            <div class="settings-form">
+              <div class="form-row" data-player-only hidden>
+                <label class="form-label" for="selected-client">客户端</label><input id="selected-client" class="form-input" readonly placeholder="选择客户端"><button class="panel-button" data-action="choose-client">选择</button>
               </div>
-              <button class="panel-button" data-action="browse-server">选择</button>
-            </div>
-            <div class="form-grid">
-              <label for="connect-host">连接地址</label><input id="connect-host" placeholder="127.0.0.1">
-              <label for="connect-account">账号</label><input id="connect-account" placeholder="local">
+              <div class="form-row">
+                <span class="form-label">单机服务端</span>
+                <div class="form-value">
+                  <p class="path-value" id="standalone-server">登录器同目录的 Server 文件夹</p>
+                  <p class="form-note" id="standalone-endpoint"></p>
+                  <p class="form-note path-note" id="standalone-pvf" hidden></p>
+                </div>
+                <button class="panel-button" data-action="browse-server">选择</button>
+              </div>
+              <div class="form-row">
+                <label class="form-label" for="connect-host">连接地址</label><input id="connect-host" class="form-input" placeholder="127.0.0.1"><span class="form-note" id="connect-host-note">单机自动获取</span>
+              </div>
+              <div class="form-row">
+                <label class="form-label" for="connect-account">账号</label><input id="connect-account" class="form-input" placeholder="local">
+              </div>
             </div>
             <div class="panel-actions"><button class="panel-button red" id="save-connect">保存连接</button></div>
-            <p class="panel-hint">单机模式自动获取本机 IPv4，无需填写。切换网络后请重启本地服务。</p>
+            <p class="panel-hint">单机模式自动获取本机 IPv4，无需填写。切换网络后请重启本地服务。单机服务端直接读取客户端目录下的 Script.pvf 与 sk.dat，不再另存一份。</p>
             <div class="form-grid" data-dev-only hidden>
               <label for="f-ClientDirectory">客户端</label><input id="f-ClientDirectory" data-field="ClientDirectory"><button class="panel-button" data-browse="ClientDirectory" data-kind="folder">选择</button>
               <label for="f-ExternalLauncherPath">启动组件</label><input id="f-ExternalLauncherPath" data-field="ExternalLauncherPath"><button class="panel-button" data-browse="ExternalLauncherPath" data-kind="exe">选择</button>

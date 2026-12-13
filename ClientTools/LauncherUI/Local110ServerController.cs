@@ -217,17 +217,13 @@ internal static class Local110ServerController
             }
         }
 
-        // 2. 若服务端缺少 Script.pvf 且客户端存在，自动复制一份只读副本
-        string serverPvf = Path.Combine(gameDir, "Data", "Pvf", "Script.pvf");
-        if (!File.Exists(serverPvf) && !string.IsNullOrWhiteSpace(clientDirectory))
+        // 2. 单机服务端与登录器共用 config/local.json：把客户端目录写进 Resources:ClientDirectory，
+        //    服务端从这里直接读取 Script.pvf 与 sk.dat，登录器不再复制一份到 Server/Data/Pvf。
+        //    仅对单机 SQLite 包生效，可部署的 MySQL 包继续使用它自己的 Resources:Pvf。
+        if (sqlite && !string.IsNullOrWhiteSpace(clientDirectory) && File.Exists(Path.Combine(clientDirectory, "Script.pvf")))
         {
-            string clientPvf = Path.Combine(clientDirectory, "Script.pvf");
-            if (File.Exists(clientPvf))
-            {
-                onStage("正在从客户端准备服务端 Script.pvf…");
-                Directory.CreateDirectory(Path.GetDirectoryName(serverPvf)!);
-                File.Copy(clientPvf, serverPvf, overwrite: false);
-            }
+            onStage("正在把客户端目录写入服务端共享配置…");
+            SharedServerConfig.WriteClientDirectory(gameDir, clientDirectory);
         }
 
         // 3. 拉起 Serve110.Host.exe（本地直连模式）

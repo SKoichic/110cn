@@ -151,6 +151,8 @@ public static partial class Program
             {
                 options.ConfigureLocalGameChannels(includeSpecialLobbies:true,includeRaids:gameplay.RaidLobbiesEnabled);
                 string? clientDirectory=string.IsNullOrWhiteSpace(gameplay.ClientDirectory)?null:Path.GetFullPath(gameplay.ClientDirectory,root);
+                Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new {Kind="PvfSource",Path=effective.PvfPath,
+                    ClientResourceDirectory=effective.ClientResourceDirectory}));
                 var pvfIdentity=await PvfStartupIntegrity.CheckAsync(effective.PvfPath,clientDirectory,builder.Configuration["Resources:PvfSha256"]);
                 pvfSha256=pvfIdentity.Server.Sha256;
                 Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new {Kind="PvfStartupIdentity",Identity=pvfIdentity}));

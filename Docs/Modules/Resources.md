@@ -2,7 +2,7 @@
 
 入口：[PvfResourceProvider](../../Server/src/Serve100.Infrastructure/Resources/PvfResourceProvider.cs)、[LocalCharacterTemplates](../../Server/src/Serve100.Infrastructure/Resources/LocalCharacterTemplates.cs)、[LocalTownRoutes](../../Server/src/Serve100.Infrastructure/Resources/LocalTownRoutes.cs)及[LocalDungeonCatalog](../../Server/src/Serve100.Infrastructure/Resources/LocalDungeonCatalog.cs)，底层NativePvf100保留原许可/来源。
 
-Resources.Pvf/ClientProfile从配置的只读路径加载；Git提供三个配套资源，运行前需自行提供匹配PVF，默认放在 `Server/Data/Pvf/Script.pvf`，见[配套资源](../BundledResources.md)。需要对应封装时显式提供profile，没有内嵌替代密钥。模板生成角色初始属性并记录资源hash；存档属性不会因换PVF默认重算。城镇资源查询当前只支持已实现区域对，不因为存在其他区域文件就允许任意进入。
+Resources.Pvf/ClientProfile从配置的只读路径加载；Git提供三个配套资源，运行前需自行提供匹配PVF，默认放在 `Server/Data/Pvf/Script.pvf`，见[配套资源](../BundledResources.md)。配置 `Resources:ClientDirectory` 且该目录存在 Script.pvf 时，服务端改用该客户端目录的 `Script.pvf` 与同目录 `sk.dat`（`EffectiveConfiguration.PvfPath`；GM 目录缓存和资源解析的 sidecar 都取同一目录），`Resources:Pvf` 只在未配置或目录失效时作为回退；单机登录器会把所选客户端目录写进这一项。需要对应封装时显式提供profile，没有内嵌替代密钥。模板生成角色初始属性并记录资源hash；存档属性不会因换PVF默认重算。城镇资源查询当前只支持已实现区域对，不因为存在其他区域文件就允许任意进入。
 
 归档成员路径的`/`及`./`前缀按序号逐字匹配，不依赖当前语言区域的比较规则，也不会把文化比较中可忽略的成员字符误当路径前缀吞掉。该规则保持正常路径、分隔符和既有点段归一化政策；不把资源路径当自然语言比较。它消除了这处ICU前缀比较调用，不表示其它原生运行时或客户端闪退已经解决。
 

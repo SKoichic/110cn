@@ -19,11 +19,13 @@ internal static class LauncherUiAssets
         return false;
     }
 
-    public static void Bind(CoreWebView2 core)
+    public static void Bind(CoreWebView2 core) => Bind(core, Materialize());
+
+    public static void Bind(CoreWebView2 core, string root)
     {
         core.SetVirtualHostNameToFolderMapping(
             "launcher.local",
-            Materialize(),
+            root,
             CoreWebView2HostResourceAccessKind.DenyCors);
     }
 

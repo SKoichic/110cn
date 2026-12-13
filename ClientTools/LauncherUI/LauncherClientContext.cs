@@ -11,21 +11,26 @@ internal static class LauncherClientContext
     {
         if (!string.IsNullOrWhiteSpace(explicitClient)) return explicitClient;
         string configured = "";
-        var releaseSelection = Path.Combine(ServerRoot(root), "config", "client.local.json");
+        string serverRoot = ServerRoot(root);
+        var releaseSelection = Path.Combine(serverRoot, "config", "client.local.json");
         if (File.Exists(releaseSelection))
         {
             using var selection = JsonDocument.Parse(File.ReadAllText(releaseSelection));
             if (selection.RootElement.TryGetProperty("ClientDirectory", out var selected)) configured = selected.GetString() ?? "";
         }
-        foreach (var name in new[] { "server.json", "local.json" })
-        {
-            var file = Path.Combine(ServerRoot(root), "config", name);
-            if (!File.Exists(file)) continue;
-            using var doc = JsonDocument.Parse(File.ReadAllText(file));
-            if (doc.RootElement.TryGetProperty("Gameplay", out var gameplay) &&
-                gameplay.TryGetProperty("ClientDirectory", out var path))
-                configured = path.GetString() ?? "";
-        }
+        // 登录器与服务端共用的那份配置：单机服务端直接读取这个目录下的 Script.pvf 与 sk.dat。
+        string shared = SharedServerConfig.ReadClientDirectory(serverRoot);
+        if (!string.IsNullOrWhiteSpace(shared)) configured = shared;
+        if (string.IsNullOrWhiteSpace(configured))
+            foreach (var name in new[] { "server.json", "local.json" })
+            {
+                var file = Path.Combine(serverRoot, "config", name);
+                if (!File.Exists(file)) continue;
+                using var doc = JsonDocument.Parse(File.ReadAllText(file));
+                if (doc.RootElement.TryGetProperty("Gameplay", out var gameplay) &&
+                    gameplay.TryGetProperty("ClientDirectory", out var path))
+                    configured = path.GetString() ?? "";
+            }
         var environment = Environment.GetEnvironmentVariable("SERVE100_NEXT_Gameplay__ClientDirectory");
         if (!string.IsNullOrWhiteSpace(environment)) configured = environment;
         return string.IsNullOrWhiteSpace(configured) ? savedClient : configured;

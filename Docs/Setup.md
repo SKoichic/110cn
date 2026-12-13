@@ -7,7 +7,7 @@ Git仓库自带服务端需要的频道脚本、sk.dat和解码配置，不提�
 全新本地库完成 prepare/initialize、写入正式 DatabaseId 后，可执行 `dotnet <Host路径>/Serve110.Host.dll --root <运行目录> --activate-release-database` 打开首次写入。该命令沿用空库激活校验，只接受身份匹配、正式初始化且仍无业务修改的本地模块库；已有玩家库继续使用迁移和恢复流程。
 
 1. 准备 Git、.NET 10 SDK。默认云服和多人入口需要已确认实例身份的 MySQL 8.4；仅本机单机游玩可改用 SQLite，不必安装 MySQL。Windows BAT 入口使用系统 PowerShell 5.1，首次编译需要 NuGet 依赖。启动前按下文填写数据库配置。
-2. 准备匹配的完整客户端，DNF.exe与Script.pvf在同一目录。一键启动选择客户端后，在服务端缺少PVF时自动准备非空文件的本地副本，不限制固定大小或SHA256。仅启动服务端时也可自行将Script.pvf放到 `Server/Data/Pvf/Script.pvf`，运行[CHECK_RESOURCES.bat](../Tool/Commands/CHECK_RESOURCES.bat)确认文件存在且非空。Git检出和Git源码ZIP均不包含该文件，本仓库不提供PVF下载链接。
+2. 准备匹配的完整客户端，DNF.exe与Script.pvf在同一目录。一键启动选择客户端后，单机 SQLite 服务端直接读取该目录的 Script.pvf 与同目录 sk.dat（登录器把目录写进 `Server/config/local.json` 的 `Resources:ClientDirectory`），不限制固定大小或SHA256，也不再复制 PVF 副本；目录缺失或失效时回退 `Resources:Pvf`。仅启动服务端时也可自行将Script.pvf放到 `Server/Data/Pvf/Script.pvf`，运行[CHECK_RESOURCES.bat](../Tool/Commands/CHECK_RESOURCES.bat)确认文件存在且非空。Git检出和Git源码ZIP均不包含该文件，本仓库不提供PVF下载链接。
 3. 日常使用双击[一键启动.bat](../一键启动.bat)打开新版登录器，选择客户端后点击“启动游戏”；首次使用需要 WebView2 Runtime。使用说明见[开始使用](../开始使用.md)。只需前台服务端时用 [START_SERVER.bat](../Tool/Commands/START_SERVER.bat)。
 4. 脚本先核对资源，自动生成缺失的config/local.json；无.git的源码ZIP会建立本地源码导入快照并检查Git对象完整性，再自动编译并运行Host。已有Git仓库、配置与数据保留，本地PVF由Git忽略，不纳入源码快照。
 5. 等实际日志出现ResourceReady和FoundationReady，服务端监听目录7001、普通游戏10019、自由决斗10501和排位10252；后两者可按[入口合同](Modules/Entry.md#决斗场选择入口)配置。停止用[STOP_SERVER.bat](../Tool/Commands/STOP_SERVER.bat)或前台Ctrl+C。

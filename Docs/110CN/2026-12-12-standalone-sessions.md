@@ -361,3 +361,51 @@ AdventureEconomyReady Offers=36 MaximumLevel=50 ClientUI=NOT_OBSERVED
 - 目录 `J:\DNF\WinServer110-SQLite-0.1.0\`：`DNF110CNLauncherUI.exe`（0.1.0）、`Server\`（干净的 config/Data/GmWeb/程序集，`saves` 为空、无任何运行记录）、`版本说明.txt`。合计约 687 MB。
 - 压缩包 `J:\DNF\WinServer110-SQLite-0.1.0.zip`，约 529 MB。
 - 核对：包内四个程序集与运行目录的哈希逐一相同；`Storage.Sqlite.Path` 仍为 `saves/DNFLocalServer.sqlite3`；PVF 已包含，全新机器只需补匹配客户端。
+
+## 第十一轮：设置页排版、窗口首屏与登录器/服务端共享配置
+
+三项按用户要求一起改：系统设置「游戏」页排版、窗口打开时的空白与 4K 初始尺寸、登录器与服务端共用一份配置并让服务端直接读客户端目录的 `Script.pvf` 与 `sk.dat`。登录器版本升到 `0.1.1`。
+
+### 设置页「游戏」栏排版
+
+原因是两套网格混用：`.form-grid` 是 `120px 1fr auto`，先在「客户端」行里用了三列，随后「连接地址」「账号」两个控件又紧跟着排进同一个三列网格，于是「账号」标签落到第三列、账号输入框换到第二行第一列；「单机服务端」卡片是普通块级容器，`选择` 按钮掉在文字下方。
+
+修复：`index.html` 的 `[data-page=game]` 改成统一的 `.settings-form` 行网格，每行 `88px | minmax(0,1fr) | 120px`——标签、输入框、操作列三列固定，客户端、单机服务端、连接地址、账号各占一行，「单机服务端」的三行说明放在中间列，两个 `选择` 按钮右对齐在操作列；`launcher.css` 新增 `.settings-form` 系列规则，第三列固定 120px 让没有按钮的行也保持同样的输入框宽度。`standalone-panel.js` 增补「资源 …\Client\Script.pvf（含 sk.dat）」一行和自动地址提示，`#connect-host-note` 只在单机自动地址时显示。
+
+实测（登录器 2880×1638、150% 缩放，UI Automation 读元素矩形）：客户端、连接地址、账号三个输入框都是 x=1492、宽 1147、右边缘 2639，四个标签都是 x=1309；「单机服务端」说明三行从 x=1492 起，「选择」按钮都在操作列右对齐。
+
+### 窗口首屏空白与 4K 初始尺寸
+
+**首屏空白。** 窗口先显示，`Shown` 之后才建 WebView2 环境、释放界面资源、导航，这段时间窗口里没有内容；WebView2 未初始化前也没有设深色背景。修复：
+
+- 窗体与 `WebView2.DefaultBackgroundColor` 都设成界面深色 `#0b0d16`，再加一块同色遮罩，居中显示「正在加载界面…」。
+- `CoreWebView2Environment.CreateAsync` 和 `LauncherUiAssets.Materialize` 提前到构造函数里启动，和窗口显示并行；`InitializeWebViewAsync` 只等待这两个任务。
+- 页面导航完成、或页面首次上报 `ready` 时撤掉遮罩；导航失败时在遮罩上显示 WebView2 错误码，不再留一块空白。
+
+**4K 尺寸。** `FitWindowToScreen` 原来把缩放上限压在 1.2，4K 上只有 1920×1092。上限改为 1.8：3840×2160（工作区 2120 高、150% 缩放）下窗口 2880×1638，正好比原来大 50%；1080p 仍是约 1718×977，其它分辨率行为不变。实测本机 4K/150%：窗口 2880×1638。
+
+### 登录器与服务端共用一份配置，PVF 直接读客户端
+
+原来两边各存一份：登录器 `settings.json` 记客户端目录，服务端 `config/local.json` 的 `Resources:Pvf` 指向自己 `Data/Pvf` 下的 472 MB 副本；登录器启动服务端前只在副本缺失时复制一次。用户要求共用一份配置，服务端直接读登录器所选客户端目录的 `Script.pvf` 与 `sk.dat`。
+
+- **共享键**：`Server/config/local.json` 新增 `Resources:ClientDirectory`。登录器在选定客户端、切换服务端、启动服务端时写入（`SharedServerConfig`，保留其它键、原子替换），启动时也从这里读回（优先级高于登录器自己的 `settings.json`）。只对单机 SQLite 包写入，可部署的 MySQL 包继续用它自己的 `Resources:Pvf`。
+- **服务端**：`EffectiveConfiguration.PvfPath` 优先取 `Resources:ClientDirectory/Script.pvf`，存在才用；否则回退 `Resources:Pvf`（目录失效、旧包、没配客户端都不变）。`sk.dat` 一直取 PVF 同目录，所以 GM 目录缓存指纹和 `PvfResourceProvider` 的解码 sidecar 自动跟着换到客户端目录。
+- **不再复制**：`Local110ServerController.StartAsync` 删除「从客户端复制 Script.pvf 到 Server/Data/Pvf」，改为写共享配置。
+- **启动检查**：`PvfStartupIntegrity` 发现服务端 PVF 与客户端 PVF 是同一个文件时直接复用身份，不再把 472 MB 哈希两遍；`InputPreflight` 的 `ServerPvf` 改用 `effective.PvfPath`；Host 启动打印 `PvfSource`（实际路径 + `ClientResourceDirectory`），便于核对。
+- **登录器预检**：启动检查的 `Script.pvf` 项改为「读取客户端目录的 Script.pvf 与 sk.dat / 使用服务端自带的副本 / 两者都缺」。
+
+### 本轮验证
+
+- Server Release 构建 0 警告 0 错误；`Server/BUILD.ps1` 生成 `build-verified.json` 与执行收据（开头 Reuse 步骤打出的“Framework source differs”是旧构建不可复用，随后已完整重编）。
+- `TEST.bat` 默认 smoke 24/24，7838 断言。
+- 部署到 `J:\DNF\WinServer110-SQLite-20261212`：替换 Host/Infrastructure/Game/Protocol 四个程序集和登录器（0.1.1 单文件 63,642,955 字节，SHA256 `3693BA3D…D31A2B79`，产品版本 `0.1.1+94c9426`）。
+- 新登录器首次启动即把 `Resources:ClientDirectory` 写进该目录的 `config/local.json`（其它键原样保留）。手动启动 Host 后日志给出 `PvfSource: J:\DNF\WinServer110-SQLite-20261212\Client\Script.pvf`、PVF 472886520 字节，19 秒到 `FoundationReady`，`--request-stop` 正常 `ServerRunStopped`，没有残留进程。
+- 登录器打开后 UI Automation 能读到首屏 DOM（「开始游戏」「本地服务未启动」等）且没有「正在加载界面…」，说明遮罩已按预期撤掉；设置页排版按上面的矩形逐项核对。
+- `Tool/Test-LauncherUIFrontend.cjs` 仍是既有失败：`launcher.js` 引用 `#confirm`，当前 `index.html` 没有这个 id，HEAD 同样如此，与本轮改动无关。
+
+### 待验收
+
+- 游戏内：登录器开始游戏、选角、进城，确认服务端读客户端 PVF 后玩法与之前一致。
+- 4K 下窗口初始尺寸是否合适、设置页排版与首屏加载观感。
+- `J:\DNF\WinServer110-SQLite-20261212\Server\Data\Pvf\Script.pvf`（472 MB）现在只是回退副本，确认客户端目录固定后可以删除；删除后若客户端目录失效，服务端会因为没有 PVF 拒绝启动。
+- 回滚：删除 `config/local.json` 的 `Resources:ClientDirectory` 即回到服务端自带 PVF；登录器换回 0.1.0 exe 即回到旧排版与旧尺寸。`J:\DNF\WinServer110-SQLite-0.1.0` 包未重建。

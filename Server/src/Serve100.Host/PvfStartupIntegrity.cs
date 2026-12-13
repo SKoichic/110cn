@@ -21,13 +21,20 @@ public static class PvfStartupIntegrity
         PvfFileIdentity? clientIdentity=null;
         if(!string.IsNullOrWhiteSpace(clientDirectory))
         {
-            using var client=Open(Path.Combine(clientDirectory,"Script.pvf"));
-            clientIdentity=await ReadAsync(client,token);
-            if(clientIdentity!=identity)
-                throw new InvalidDataException("Client and server Script.pvf size/SHA256 differ; synchronize the intended PVF and restart both before using resource-dependent items");
+            string clientPvf=Path.GetFullPath(Path.Combine(clientDirectory,"Script.pvf"));
+            if(string.Equals(clientPvf,Path.GetFullPath(serverPvf),PathComparison)) clientIdentity=identity;
+            else
+            {
+                using var client=Open(clientPvf);
+                clientIdentity=await ReadAsync(client,token);
+                if(clientIdentity!=identity)
+                    throw new InvalidDataException("Client and server Script.pvf size/SHA256 differ; synchronize the intended PVF and restart both before using resource-dependent items");
+            }
         }
         return new(identity,clientIdentity,expected is not null);
     }
+
+    private static StringComparison PathComparison=>OperatingSystem.IsWindows()?StringComparison.OrdinalIgnoreCase:StringComparison.Ordinal;
 
     private static FileStream Open(string path)=>new(Path.GetFullPath(path),FileMode.Open,FileAccess.Read,FileShare.Read,
         128*1024,FileOptions.Asynchronous|FileOptions.SequentialScan);

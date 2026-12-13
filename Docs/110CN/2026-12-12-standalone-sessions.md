@@ -1,11 +1,12 @@
 # 110CN 单机登录器与 SQLite 服务端交付纪要
 
-记录 2026-12-11 至 2026-12-12 两次本地会话的结论、成品和尚未验收的部分。本文是交付纪要。登录器行为以 `ClientTools/LauncherUI` 为准，存储行为以 [存储](../Modules/Storage.md) 和 [冒险团](../Modules/Adventure.md) 为准，进游戏选角以 [账号角色](../Modules/Entry.md) 为准。
+记录 2026-12-11 至 2026-12-13 三轮本地会话的结论、成品和尚未验收的部分。本文是交付纪要。登录器行为以 `ClientTools/LauncherUI` 为准，存储行为以 [存储](../Modules/Storage.md) 和 [冒险团](../Modules/Adventure.md) 为准，进游戏选角以 [账号角色](../Modules/Entry.md) 为准。
 
-两次会话：
+三轮会话：
 
 - 登录器评估与第一期实现，随后在 `dev` 上套用 100CN 界面并打出可拷走的包。
 - 单机服务端重建、SQLite 存档、登录器接管启停，以及频道、冒险团名称、进入游戏三处运行故障。
+- 逐项修复单机 SQLite 的运行故障，直到教程、进城、副本、冒险图鉴可用，并打出 0.1.0 单机包（见[第九轮](#第九轮教程任务110cn-城镇包体与冒险图鉴落库)起的三节）。
 
 本地分支是 `feat/standalone_sqlite`。下列提交都只在本地，没有推送远端。
 
@@ -236,7 +237,7 @@ AdventureEconomyReady Offers=36 MaximumLevel=50 ClientUI=NOT_OBSERVED
 
 ### 仍然没有迁移的功能
 
-以下仍是空读或业务拒绝（STORE 拒绝，不再断线）：公会、拍卖、团本账本与竞拍、在线累积/战令助力、成长支援、噩梦回廊、周常任务、主线任务、回归系统、勋章宝石、冒险团购买、账号属性升级、账号故事、阿拉德每日、仲夏活动、角色列表排布、图纸锻造、卡牌升级、晶体循环、宠物附魔、符文合成、110CN 装备成长与兑换支付、未央系列、专家职业、货物运输、收藏箱、史诗图鉴、放逐者山脉、黑色炼狱、异面入侵、组队副本、离线 GM 发放与角色邮件。要开启某项功能，按 MySQL 对应文件的校验与还原步骤补进 `SqliteStateStore.LocalAssets.cs` 的通用提交即可，不要改业务层。
+以下仍是空读或业务拒绝（STORE 拒绝，不再断线）：公会、拍卖、团本账本与竞拍、在线累积/战令助力、成长支援、噩梦回廊、周常任务、主线任务、回归系统、勋章宝石、冒险团购买、账号属性升级、账号故事、仲夏活动、图纸锻造、卡牌升级、晶体循环、宠物附魔、符文合成、110CN 装备成长与兑换支付、未央系列、专家职业、货物运输、收藏箱、史诗图鉴、放逐者山脉、黑色炼狱、异面入侵、组队副本、离线 GM 发放与角色邮件。要开启某项功能，按 MySQL 对应文件的校验与还原步骤补进 `SqliteStateStore.LocalAssets.cs` 的通用提交即可，不要改业务层。其中阿拉德每日、角色列表排布和冒险图鉴已在本轮之后补上，见[第九轮](#第九轮教程任务110cn-城镇包体与冒险图鉴落库)和[第十轮](#第十轮客户端设置角色列表排序与图鉴引导任务)。
 
 ## 第八轮：本机地址选错网卡与登录器重连
 
@@ -268,3 +269,95 @@ AdventureEconomyReady Offers=36 MaximumLevel=50 ClientUI=NOT_OBSERVED
 
 - 切频道、切角色应能真正连上新频道/新角色；服务端 `events.jsonl` 应出现新的 `Game Connected` 记录，不再只有频道握手。
 - 教程副本能否走完仍需游戏内确认；若仍卡在第一个房间，说明问题在客户端清房/教程流程，下一轮按客户端行为定位（服务端已确认没有拒绝任何包）。
+
+## 第九轮：教程任务、110CN 城镇包体与冒险图鉴落库
+
+地址修好后用户实测这几类现象：教程副本结束后画面停在副本场景里；教程或复活回城后只有重连一次才恢复；进城或副本内点冒险团弹「玩家不存在」；冒险图鉴登记失败。定位过程中还暴露出两处同源缺口：C143 结束开场不接开场任务，阿拉德每日没有存储。六项都在服务端——两项在存储层（阿拉德每日、冒险图鉴），其余在包体或业务接线。
+
+### N24 用了 100CN 的包体
+
+服务端在教程结束、复活回城、传送、通讯和命运活动换场景时都用 `LocalEntryPackets.Town` 回城，那是 100CN 的 12 字节正文。110CN 的 N23/N24 是 U32 城镇/区域加一张多角色表，客户端按 110 结构读 12 字节正文，判定坏包并回报 `C217 plain=001800`（opcode 24 解析错误），画面就停在前一个场景。
+
+修复：这五处改用 `Client110EntryPackets.Area/Town`，判据只有 `context.Client110Bridge`，业务分支和状态变化完全不动。涉及[LocalTutorialModule](../../Server/src/Serve100.Host/LocalTutorialModule.cs)、[LocalRevivalModule](../../Server/src/Serve100.Host/LocalRevivalModule.cs)、[LocalTeleportModule](../../Server/src/Serve100.Host/LocalTeleportModule.cs)、`LocalCommunicatorModule`、`LocalFateModule`。`ProjectCompletionAsync` 原本只在 110 桥接下换包体，这次补齐其余四个入口，避免同类问题换个触发点再犯。
+
+### 教程结束没走完整入场投影
+
+[LocalEntryModule](../../Server/src/Serve100.Host/LocalEntryModule.cs) 的 `IsInitialTownProjection` 只认 `LocalEntryTownLoading`/`TownEntered`/`OculusLoading`/`OculusEntered` 和攻坚加载/进入。开场教程结束时结果是 `LocalTutorialCompleted`，不在这一组里，于是客户端拿不到任务、成就、图鉴、装扮栏、副本与生活这一整组入场投影，只能靠重连再走一次进城同步补齐。
+
+修复：把 `LocalTutorialCompleted` 加进同一判定。教程结束按「刚进城镇」处理，投影集合与正常进城一致。
+
+### C143 结束开场没有接开场任务
+
+客户端从教程副本返回城镇时用 `C143` 结束开场，而 `LocalTutorialModule.Routes` 只包裹了 opcode 39，143 落到原处理器，`AcceptDeferredOpeningQuestAsync` 不执行。开场任务链因此不开始，客户端一直没有可接任务。
+
+修复：`Routes` 同时包裹 `Opcode:39 or 143`；完成结果为 `LocalTutorialCompleted` 且存在任务目录时补接被推迟的开场任务。
+
+### 副本内冒险团回错误码 3
+
+[LocalAradRuntimeExecutor](../../Server/src/Serve100.Game/LocalAradRuntimeExecutor.cs) 的 `C1800` 要求不在副本里，否则 `Fail(3)`，客户端把错误码 3 弹成「玩家不存在」。副本内打开冒险团本来只是查看。
+
+修复：副本内（`run.Phase != Idle`）改走只读——读资产和冒险团快照，返回 `LocalAradRuntimeOutcome(0, …)`；大厅侧的每日资格、经济目录和区域校验保持原样。放宽的只是「副本内可查看」，不涉及任何写入或奖励。
+
+### 阿拉德每日没有存储
+
+`PrepareAradDailyAsync` 仍是 `Unavailable("阿拉德每日")`，C1805 被业务拒绝。修复：在[SqliteStateStore.Adventure.cs](../../Server/src/Serve100.Infrastructure/Storage/Sqlite/SqliteStateStore.Adventure.cs) 按 MySQL 口径实现——同一连接里重算 `LocalAradDailyRules.Plan`、核对 revision 与 state/award 完全一致，再 `SaveAdventureAsync` 落库并返回 prepared write；失败或取消整事务回滚。
+
+### 冒险图鉴落库
+
+图鉴状态在 MySQL 是账号级 JSON，SQLite 侧只有空读加拒绝，图鉴 I 登记不上，图鉴引导任务也没有可依据的状态。新增[SqliteStateStore.Client110AdventureCollection.cs](../../Server/src/Serve100.Infrastructure/Storage/Sqlite/SqliteStateStore.Client110AdventureCollection.cs)：
+
+- 状态存 `foundation_state`，键 `client110-adv-collection:v1:account:<account>`；读取在同一事务里核对 owner/epoch/选中角色。
+- 登记走 `PrepareGameplayChangeCore` 新增的 `extraWrite` 钩子：材料扣减、分组奖励和图鉴 JSON 一起提交，要么全成功要么全回滚；带 `extraWrite` 时关闭「无变化提前返回」，否则那次 JSON 不会落库。
+- 启动时 `Program.cs` 把 PVF 的 `Client110AdventureCollectionCatalog` 绑到存储（`InitializeClient110AdventureCollection`），单机与 MySQL 用同一份目录，不再各自加载。
+
+### 本轮验证
+
+- Server Release 构建 0 警告 0 错误。
+- `TEST.bat --group storage,entry` 48/48。
+- 游戏内：教程能否走完、复活回城是否还停在副本、副本内冒险团能否打开，均由用户确认（UI 未观察填 `NOT_OBSERVED`）。
+
+## 第十轮：客户端设置、角色列表排序与图鉴引导任务
+
+### 客户端选项与快捷聊天每次都回到默认
+
+110CN 客户端把游戏选项（506 字节）和两组快捷聊天分别上传，SQLite 的账号行里没有对应列，读取恒为空、写入被丢弃，所以每次切角色或重登都回到默认值。
+
+修复：`local-entry` 第 39 步给 `local_entry_accounts` 追加 `client110_game_options`（长度 0 或 506）、`quick_chat_first`、`quick_chat_second`；[SqliteStateStore.LocalEntry.cs](../../Server/src/Serve100.Infrastructure/Storage/Sqlite/SqliteStateStore.LocalEntry.cs) 的账号快照读取与 prepared 写入带上这三列。列可空为旧库默认空值，升级只加列，不动其他账号事实。
+
+### 角色列表顺序被重置
+
+角色列表顺序和展示位在 MySQL 写在角色 gameplay 的 `RosterPosition`。SQLite 的 `PrepareRosterLayoutAsync` 是存根，写不进去，每次重登顺序复原。
+
+修复：新增[SqliteStateStore.RosterLayout.cs](../../Server/src/Serve100.Infrastructure/Storage/Sqlite/SqliteStateStore.RosterLayout.cs)：
+
+- 用 `LocalRosterLayoutRules.Apply` 得到计划，只更新真正变序的角色行；每个 UPDATE 都带 `owner/epoch/phase/selected_id IS NULL/revision` 围栏，受影响行数不是 1 即 `LocalEntryLeaseException`。
+- 写后按完整账号事实回读比对，不一致即拒绝整次提交。
+- 没有任何角色变序时返回 `UnchangedRosterLayout`，不写库、不申请 writer。
+
+### 图鉴 II 无法完成
+
+根因是任务 **21651**：`grade=guide`、`ClientAction`、`ObjectiveType="register adventure collection equip item"`、`Data=[100261068]`（破破旧旧的皮拖鞋）。角色接了任务但图鉴里已经登记过该装备时，服务端把目标推进到 0（日志 `Client110AdventureCollectionQuest quest=21651; objective=collection`），**却没有重新投影任务列表**，客户端仍按旧的 `Remaining:1` 显示，界面上没有可完成的地方。
+
+修复：[Client110AdventureCollectionModule.cs](../../Server/src/Serve100.Host/Client110AdventureCollectionModule.cs) 推进目标后立刻调用 `Client110QuestsCommerceModule.ProjectQuestsInternalAsync` 重投影活跃/可接/已完成任务。触发点有两处——图鉴登记成功时和每次进城图鉴投影时，所以「先登记、后接任务」也能补完成，不需要玩家再登记一次。
+
+### 本轮验证
+
+- Server Release 构建 0 警告 0 错误。
+- `TEST.bat --group storage,entry` 48/48（2867 断言，提交 `7ea483c`）。
+- 客户端选项、快捷聊天、角色列表排序此前已由用户确认修复；图鉴 II 的界面结果待用户确认。
+
+## 0.1.0 单机包与运行目录清理
+
+按用户要求把本轮程序集部署进运行目录、清理历史运行记录，并打出一份版本号 `0.1.0` 的单机包。
+
+### 部署与清理（`J:\DNF\WinServer110-SQLite-20261212`）
+
+- 替换 `Serve110.Host`、`Serve100.Infrastructure`、`Serve100.Game`、`Serve100.Protocol` 四个程序集（含 pdb），逐个核对 SHA-256 与构件一致；登录器换成 0.1.0（`FileVersion 0.1.0.0`，`LauncherUI.csproj` 的 `Version` 为 `0.1.0`）。
+- 删除：全部 `*.prev` 旧程序集、旧登录器 exe 备份、`_backup-20261212-2035` 程序集与存档备份、`runtime/logs/server` 下全部历史 run 目录、`runtime/logs/frames.jsonl`（466 MB 抓包）、`host.out.log`/`host.err.log`、`stop.request`。
+- 保留：`saves/DNFLocalServer.sqlite3`（玩家存档，原样未动）和 `runtime/cache`（PVF 预解析缓存，可随时删，只是下次启动重建）。部署与清理期间服务端和登录器都已停止，没有残留进程。
+
+### 单机包
+
+- 目录 `J:\DNF\WinServer110-SQLite-0.1.0\`：`DNF110CNLauncherUI.exe`（0.1.0）、`Server\`（干净的 config/Data/GmWeb/程序集，`saves` 为空、无任何运行记录）、`版本说明.txt`。合计约 687 MB。
+- 压缩包 `J:\DNF\WinServer110-SQLite-0.1.0.zip`，约 529 MB。
+- 核对：包内四个程序集与运行目录的哈希逐一相同；`Storage.Sqlite.Path` 仍为 `saves/DNFLocalServer.sqlite3`；PVF 已包含，全新机器只需补匹配客户端。

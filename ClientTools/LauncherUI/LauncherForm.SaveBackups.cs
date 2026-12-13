@@ -177,8 +177,46 @@ internal sealed partial class LauncherForm
             + (cleaned > 0 ? $"，已清理 {cleaned} 份超过 72 小时的临时备份" : "");
         SendState();
         SendPanelState();
-        // 确认弹窗关闭后回到存档管理，直接看到新的临时备份。
-        Send(new { type = "open", name = "tools", tab = "saves" });
+        // 确认弹窗叠在冒险工具箱上，关闭后窗口还在原页，直接看到新的临时备份。
+        Toast(stage);
+    }
+
+    /// <summary>
+    /// 删除所选备份：页面只在选中一行后才发消息；这里再校验一次路径，删除前二次确认。
+    /// 删除正式备份和临时备份都允许，删除后列表自动刷新。
+    /// </summary>
+    private async Task DeleteStandaloneBackupAsync(string file)
+    {
+        string save = StandaloneSavePath();
+        if (string.IsNullOrWhiteSpace(save)) { Toast("尚未找到单机存档。"); return; }
+        if (string.IsNullOrWhiteSpace(file) || !File.Exists(file)) return;
+        string folder = Path.GetDirectoryName(save)!;
+        string chosen = Path.GetFullPath(file);
+        string name = Path.GetFileName(chosen);
+        if (!string.Equals(Path.GetDirectoryName(chosen), Path.GetFullPath(folder), StringComparison.OrdinalIgnoreCase)
+            || !name.StartsWith(StandaloneSaveBackup.BackupPrefix, StringComparison.OrdinalIgnoreCase)
+            || !name.EndsWith(".backup", StringComparison.OrdinalIgnoreCase))
+        {
+            Toast("只能删除存档目录里的备份。");
+            return;
+        }
+        if (!await ConfirmAsync("删除备份", $"将删除所选备份：\n{name}\n\n删除后无法恢复。", "删除", "取消")) return;
+        try
+        {
+            File.Delete(chosen);
+            foreach (string suffix in new[] { "-wal", "-shm" })
+            {
+                string sidecar = chosen + suffix;
+                if (File.Exists(sidecar)) File.Delete(sidecar);
+            }
+            stage = "已删除备份：" + name;
+        }
+        catch (Exception error)
+        {
+            stage = "删除备份失败：" + error.Message;
+        }
+        SendState();
+        SendPanelState();
         Toast(stage);
     }
 

@@ -24,3 +24,4 @@
 .help-list li:before{content:"";position:absolute;left:0;top:9px;width:5px;height:5px;border-radius:50%;background:#dec79c99}
 .help-body code,.panel-hint code{font-family:var(--mono);font-size:12px;color:#e6d3ab;background:#ffffff10;padding:1px 5px;border-radius:4px;word-break:break-all}
 .help-modal .panel-actions{margin-top:14px;flex:none}
+.panel-actions .danger-away{margin-left:auto}

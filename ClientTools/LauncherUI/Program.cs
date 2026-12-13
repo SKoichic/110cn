@@ -254,7 +254,7 @@ internal sealed partial class LauncherForm : Form
     private void AnimateLoadingCover()
     {
         if (loader.IsDisposed) return;
-        shimmerBand += 0.014;
+        shimmerBand += 0.032;
         if (shimmerBand >= 1) shimmerBand -= 1;
         loader.Invalidate();
     }
@@ -414,6 +414,7 @@ internal sealed partial class LauncherForm : Form
                     break;
                 case "refresh-saves": SendState(); SendPanelState(); break;
                 case "backup": BackupStandaloneSave(); break;
+                case "delete-backup": await DeleteStandaloneBackupAsync(Read(message, "file")); break;
                 case "restore": await RestoreStandaloneSaveAsync(Read(message, "file")); break;
                 case "choose-save": ImportStandaloneSave(); break;
                 case "open-saves": OpenStandaloneSaveFolder(); break;

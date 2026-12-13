@@ -619,11 +619,20 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\Tool\Build-Launcher.ps1 -T
 
 两份都另存了同名 zip（`dist/DNF110CNLauncherUI-0.1.4-split.zip`、`-single.zip`）。启动器包只含启动器本身，放到游戏目录（与 `Client`、`Server` 同级）即可使用；服务端和单机包不在本次范围内。
 
+实际产物（构建提交 `6f5df89`，产品版本 `0.1.4+6f5df89`）：
+
+| 产物 | 大小 | SHA256 |
+| --- | --- | --- |
+| `dist/DNF110CNLauncherUI-0.1.4-split/` | 144.6 MiB（入口 12,884 KB） | 入口 exe `7085ABEE…6597A44302` |
+| `dist/DNF110CNLauncherUI-0.1.4-split.zip` | 64.6 MB | `EC865ACF…B5DF8A59768` |
+| `dist/DNF110CNLauncherUI-0.1.4-single/DNF110CNLauncherUI.exe` | 61.85 MiB | `2CD76243…D78A682796` |
+| `dist/DNF110CNLauncherUI-0.1.4-single.zip` | 55.3 MB | `9185227B…612C7FF84ED` |
+
 ### 本轮验证
 
-- 两个工程 Release 构建 0 警告 0 错误；两份包的 exe 产品版本都是 `0.1.4`。
-- 解包版装进 `J:\DNF\WinServer110-SQLite-20261212` 后启动正常，窗口图标和任务栏图标都是 DNF。
-- 单文件版在 `J:\` 下可直接运行（会创建 `LauncherUI`）。
+- 两个工程 Release 构建 0 警告 0 错误；两份包的 exe 产品版本都是 `0.1.4+6f5df89`。
+- 解包版装进 `J:\DNF\WinServer110-SQLite-20261212` 后启动正常：窗口 `WM_GETICON` 大图标 48×48、小图标 16×16 都是 DNF，任务栏截图里也是 DNF 图标；`LauncherUI\ui` 下没有 `.stamp`（未解包）。
+- 单文件版在 `J:\` 下可直接运行（会创建 `LauncherUI`，界面按摘要释放）。
 
 ### 待验收
 

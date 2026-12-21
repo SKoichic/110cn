@@ -1,0 +1,7 @@
+*
+!Dockerfile
+!image/
+!image/game/
+!image/game/**
+!image/gateway/
+!image/gateway/**

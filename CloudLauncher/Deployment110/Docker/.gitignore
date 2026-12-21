@@ -1,0 +1,8 @@
+# 部署运行时生成的文件；不要提交密钥、PVF、构建产物或玩家数据库。
+.env
+cloud.env
+image/
+data/
+mysql/data/
+tls/
+client-updates/

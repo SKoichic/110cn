@@ -70,6 +70,9 @@ namespace Serve100.Infrastructure.Resources.NativePvf100
         private MemoryMappedViewAccessor _strWView;
         private long _strWLength;
         private int[] _groupEnd = Array.Empty<int>();
+        // 每组第二项是该 chunk 的解压后精确大小；保留它可让 Inflate 预分配
+        // 精确数组，避免 MemoryStream + ToArray 的整块重复拷贝。
+        private int[] _groupSize = Array.Empty<int>();
         private PvfEntry[] _items = Array.Empty<PvfEntry>();
         // 百万文件只常驻 32-bit OrdinalIgnoreCase hash -> index。真正路径按需由
         // NameOffset/DirectoryOffset 从字符串表重建；hash 冲突再走极小 collision 列表。
@@ -461,13 +464,20 @@ namespace Serve100.Infrastructure.Resources.NativePvf100
         private void BuildGroups(long groupOffset)
         {
             _groupEnd = new int[GroupCount];
+            _groupSize = new int[GroupCount];
             if (GroupCount == 0)
                 return;
             var byteLength = checked(GroupCount * GroupItemSize);
             var bytes = ReadRange(groupOffset, byteLength);
             bytes = DecryptProtectedCore(_isClient100 ? "Gidx" : "grpi", bytes, 0x269EC3);
+            // 8 字节一组：[chunk 结束偏移][解压后大小]。旧实现丢弃了第二项，
+            // 导致每次解压都要 MemoryStream 倍增缓冲 + ToArray 再拷一次。
             for (var i = 0; i < GroupCount; i++)
-                _groupEnd[i] = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(i * GroupItemSize));
+            {
+                var item = bytes.AsSpan(i * GroupItemSize, GroupItemSize);
+                _groupEnd[i] = BinaryPrimitives.ReadInt32LittleEndian(item);
+                _groupSize[i] = BinaryPrimitives.ReadInt32LittleEndian(item[4..]);
+            }
         }
 
         private void BuildItems(long tableOffset)
@@ -1038,8 +1048,9 @@ namespace Serve100.Infrastructure.Resources.NativePvf100
             if (start < 0 || start + size > _fileLength)
                 throw new InvalidOperationException("PVF chunk 数据越界: " + idx);
             var enc = ReadRange(start, size);
-            enc = DecryptProtectedCore(_isClient100 ? "mAIn" : "bODy", enc, 0x269EC3);
-            return Inflate(enc);
+            // ReadRange 返回独占可写缓冲，直接原地解密，省掉 DecryptProtectedCore 的 Clone。
+            DecryptProtectedInPlace(_isClient100 ? "mAIn" : "bODy", enc, 0x269EC3);
+            return Inflate(enc, _groupSize[idx]);
         }
 
         public byte[] ReadRaw(int idx)
@@ -1340,6 +1351,46 @@ namespace Serve100.Infrastructure.Resources.NativePvf100
 
         public static byte[] DecryptPString(string key, byte[] buf) => DecryptProtectedCore(key, buf, 0x269EC9);
 
+        /// <summary>
+        /// 与 DecryptProtectedCore 字节等价的原地版本。调用方必须独占 buf；
+        /// ReadRange 每次返回全新数组，因此 chunk 解码路径可以直接使用。
+        /// </summary>
+        private static void DecryptProtectedInPlace(string key, byte[] buf, uint magic)
+        {
+            if (buf == null) return;
+            if (magic is 0x269EC3u or 0x269EC9u)
+            {
+                if (magic == 0x269EC3u) NativePvf100.PvfDecryptor.DecryptProtected(key, buf);
+                else NativePvf100.PvfDecryptor.DecryptPString(key, buf);
+                return;
+            }
+            if (string.IsNullOrEmpty(key) || buf.Length < 4 || key.Length < 4) return;
+            uint w0 = key[0], w1 = key[1], w2 = key[2], w3 = key[3];
+            uint seed = unchecked(0x339E9711u * w0 + 0x393u * (w3 + 0x393u * (w2 + 0x393u * w1)));
+            var size = buf.Length;
+            var quadCount = size >> 2;
+            var tail = size - (quadCount << 2);
+            for (var i = 0; i < quadCount; i++)
+            {
+                var t1 = unchecked(0x343FDu * seed + magic);
+                seed = unchecked(0x343FDu * t1 + magic);
+                var xorKey = unchecked((t1 & 0xFFFF0000u) + (seed >> 16));
+                var off = i << 2;
+                var v = BinaryPrimitives.ReadUInt32LittleEndian(buf.AsSpan(off)) ^ xorKey;
+                BinaryPrimitives.WriteUInt32LittleEndian(buf.AsSpan(off), v);
+            }
+            if (tail > 0)
+            {
+                var t1 = unchecked(0x343FDu * seed + magic);
+                var t2 = unchecked(0x343FDu * t1 + magic);
+                var finalKey = unchecked((t1 & 0xFFFF0000u) + (t2 >> 16));
+                Span<byte> kb = stackalloc byte[4];
+                BinaryPrimitives.WriteUInt32LittleEndian(kb, finalKey);
+                var start = size - tail;
+                for (var i = 0; i < tail; i++) buf[start + i] ^= kb[i];
+            }
+        }
+
         private static byte[] Inflate(byte[] data)
         {
             using var input = new MemoryStream(data, false);
@@ -1347,6 +1398,31 @@ namespace Serve100.Infrastructure.Resources.NativePvf100
             using var output = new MemoryStream();
             zlib.CopyTo(output);
             return output.ToArray();
+        }
+
+        /// <summary>
+        /// 已知解压后大小时预分配精确数组，省掉 MemoryStream 倍增缓冲与 ToArray 的整块拷贝。
+        /// group 表信息若与实际数据不符则回退到通用实现，保证解压字节完全一致。
+        /// </summary>
+        private static byte[] Inflate(byte[] data, int expectedSize)
+        {
+            if (expectedSize > 0 && expectedSize <= 256 * 1024 * 1024)
+            {
+                try
+                {
+                    var output = new byte[expectedSize];
+                    using (var input = new MemoryStream(data, false))
+                    using (var zlib = new ZLibStream(input, CompressionMode.Decompress))
+                    {
+                        zlib.ReadExactly(output);
+                        if (zlib.ReadByte() == -1)
+                            return output;
+                    }
+                }
+                catch (InvalidDataException) { }
+                catch (EndOfStreamException) { }
+            }
+            return Inflate(data);
         }
 
         private static string ReadCString(byte[] buf, int start)
@@ -1490,6 +1566,7 @@ namespace Serve100.Infrastructure.Resources.NativePvf100
             IsIndexCacheLoaded = false;
             _items = Array.Empty<PvfEntry>();
             _groupEnd = Array.Empty<int>();
+            _groupSize = Array.Empty<int>();
             _strA = Array.Empty<byte>();
             _strW = Array.Empty<byte>();
             var strWView = _strWView;

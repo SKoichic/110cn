@@ -1,4 +1,6 @@
+using System.Buffers;
 using System.Buffers.Binary;
+using System.IO.MemoryMappedFiles;
 using System.Text;
 
 namespace Serve100.Infrastructure.Resources;
@@ -10,7 +12,8 @@ namespace Serve100.Infrastructure.Resources;
 /// PVF entry. A PVF contains tens of thousands of small text resources; a
 /// directory with one file per entry makes the next startup spend more time in
 /// filesystem metadata and antivirus scans than in PVF decoding. The existing
-/// file is loaded as UTF-8 once and only requested records are decoded.
+/// file is memory-mapped and only requested records are materialized, so a
+/// multi-hundred-MB text mirror never becomes a managed heap allocation.
 /// </summary>
 internal sealed class PvfTextDiskCache : IDisposable
 {
@@ -27,7 +30,11 @@ internal sealed class PvfTextDiskCache : IDisposable
     private readonly object _gate = new();
     private readonly string _path;
     private Dictionary<int, Record> _records = new();
-    private byte[] _snapshot = [];
+    // 旧实现把整份文本镜像读进 _snapshot（运行目录实测可达 512MB 常驻堆）。
+    // 改为 mmap 视图 + 按 offset 切片：只有被请求的记录才短暂进入 rented buffer。
+    private MemoryMappedFile? _mapped;
+    private MemoryMappedViewAccessor? _view;
+    private long _mappedLength;
     private FileStream? _append;
     private int _recordCount;
     private int _recentCharacters;
@@ -62,12 +69,19 @@ internal sealed class PvfTextDiskCache : IDisposable
                 text = written;
                 return true;
             }
-            if (record.Offset < 0) return false;
-            var bytes = _snapshot.AsSpan(record.Offset, record.ByteLength);
-            if (bytes.Length > maximumCharacters && Encoding.UTF8.GetCharCount(bytes) > maximumCharacters)
-                return false;
-            text = Encoding.UTF8.GetString(bytes);
-            return true;
+            if (record.Offset < 0 || _view is null) return false;
+            if (record.ByteLength == 0) return true;
+            byte[] rented = ArrayPool<byte>.Shared.Rent(record.ByteLength);
+            try
+            {
+                _view.ReadArray(record.Offset, rented, 0, record.ByteLength);
+                var bytes = rented.AsSpan(0, record.ByteLength);
+                if (bytes.Length > maximumCharacters && Encoding.UTF8.GetCharCount(bytes) > maximumCharacters)
+                    return false;
+                text = Encoding.UTF8.GetString(bytes);
+                return true;
+            }
+            finally { ArrayPool<byte>.Shared.Return(rented); }
         }
     }
 
@@ -82,7 +96,7 @@ internal sealed class PvfTextDiskCache : IDisposable
                 EnsureLoaded();
                 if (!_canAppend || _recordCount >= MaximumRecords || _records.ContainsKey(index)) return;
                 int byteLength = Encoding.UTF8.GetByteCount(text);
-                long position = _append?.Position ?? Math.Max(_snapshot.Length, Header.Length);
+                long position = _append?.Position ?? Math.Max(_mappedLength, Header.Length);
                 if (byteLength > MaximumRecordBytes || position + RecordHeaderBytes + byteLength > MaximumFileBytes)
                     return;
                 if (!EnsureAppendStream())
@@ -126,6 +140,9 @@ internal sealed class PvfTextDiskCache : IDisposable
     {
         if (_loaded) return;
         _loaded = true;
+        FileStream? stream = null;
+        MemoryMappedFile? mapped = null;
+        MemoryMappedViewAccessor? view = null;
         try
         {
             if (!File.Exists(_path))
@@ -133,8 +150,8 @@ internal sealed class PvfTextDiskCache : IDisposable
                 _canAppend = true;
                 return;
             }
-            using var stream = new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite,
-                64 * 1024, FileOptions.SequentialScan);
+            stream = new FileStream(_path, FileMode.Open, FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete, 64 * 1024, FileOptions.RandomAccess);
             long length = stream.Length;
             if (length == 0)
             {
@@ -142,28 +159,48 @@ internal sealed class PvfTextDiskCache : IDisposable
                 return;
             }
             if (length < Header.Length || length > MaximumFileBytes) return;
-            byte[] snapshot = GC.AllocateUninitializedArray<byte>((int)length);
-            stream.ReadExactly(snapshot);
-            if (!snapshot.AsSpan(0, Header.Length).SequenceEqual(Header)) return;
-            _snapshot = snapshot;
+            Span<byte> header = stackalloc byte[Header.Length];
+            stream.ReadExactly(header);
+            if (!header.SequenceEqual(Header)) return;
+
+            // leaveOpen:false —— mmap 接管 stream 句柄并长期持有。
+            // 成功后把局部变量置空，避免 finally 重复释放底层句柄。
+            mapped = MemoryMappedFile.CreateFromFile(stream, mapName: null, capacity: 0,
+                MemoryMappedFileAccess.Read, HandleInheritability.None, leaveOpen: false);
+            stream = null;
+            view = mapped.CreateViewAccessor(0, length, MemoryMappedFileAccess.Read);
+            _mapped = mapped;
+            _view = view;
+            _mappedLength = length;
+            var accessor = view;
+            mapped = null;
+            view = null;
+
             int offset = Header.Length;
-            while (snapshot.Length - offset >= RecordHeaderBytes && _recordCount < MaximumRecords)
+            while (_mappedLength - offset >= RecordHeaderBytes && _recordCount < MaximumRecords)
             {
-                var record = snapshot.AsSpan(offset, RecordHeaderBytes);
-                int index = BinaryPrimitives.ReadInt32LittleEndian(record);
-                int byteLength = BinaryPrimitives.ReadInt32LittleEndian(record[4..]);
+                int index = accessor.ReadInt32(offset);
+                int byteLength = accessor.ReadInt32(offset + 4L);
                 int body = offset + RecordHeaderBytes;
                 if (index < 0 || byteLength < 0 || byteLength > MaximumRecordBytes ||
-                    snapshot.Length - body < byteLength) break;
+                    _mappedLength - body < byteLength) break;
                 _records[index] = new(body, byteLength);
                 _recordCount++;
                 offset = body + byteLength;
             }
             // Never append behind an incomplete record that could consume the new bytes.
-            _canAppend = offset == snapshot.Length;
+            _canAppend = offset == _mappedLength;
         }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
+        catch (ArgumentException) { }
+        catch (NotSupportedException) { }
+        finally
+        {
+            if (view != null) { try { view.Dispose(); } catch { } }
+            if (mapped != null) { try { mapped.Dispose(); } catch { } }
+            if (stream != null) { try { stream.Dispose(); } catch { } }
+        }
     }
 
     private bool EnsureAppendStream()
@@ -171,20 +208,21 @@ internal sealed class PvfTextDiskCache : IDisposable
         if (_append is not null) return true;
         string? parent = Path.GetDirectoryName(_path);
         if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
+        // mmap 句柄以 FileShare.ReadWrite|Delete 打开，与这里的 ReadWrite/Read 组合兼容。
         _append = new FileStream(_path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read,
             64 * 1024, FileOptions.SequentialScan);
-        if (_append.Length != _snapshot.Length)
+        if (_append.Length != _mappedLength)
         {
             _append.Dispose();
             _append = null;
             return false;
         }
-        if (_snapshot.Length == 0)
+        if (_mappedLength == 0)
         {
             _append.Write(Header);
             _append.Flush(flushToDisk: false);
         }
-        else _append.Position = _snapshot.Length;
+        else _append.Position = _mappedLength;
         return true;
     }
 
@@ -199,7 +237,13 @@ internal sealed class PvfTextDiskCache : IDisposable
             long bytes = _snapshot.LongLength;
             try { _append?.Dispose(); } catch (IOException) { }
             _append = null;
-            _snapshot = [];
+            var view = _view;
+            _view = null;
+            if (view != null) { try { view.Dispose(); } catch { } }
+            var mapped = _mapped;
+            _mapped = null;
+            if (mapped != null) { try { mapped.Dispose(); } catch { } }
+            _mappedLength = 0;
             _records = new();
             return bytes;
         }

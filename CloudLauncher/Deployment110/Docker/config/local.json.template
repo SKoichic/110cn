@@ -1,0 +1,67 @@
+{
+  "Server": {
+    "Address": "0.0.0.0",
+    "CloudDirectEnabled": true,
+    "Client110BridgeEnabled": true,
+    "ChannelPort": 28001,
+    "GamePort": 28019,
+    "AdditionalGameChannels": {
+      "11": 28011,
+      "12": 28012,
+      "13": 28013,
+      "14": 28014,
+      "15": 28015,
+      "16": 28016,
+      "17": 28017,
+      "23": 28023,
+      "32": 28032,
+      "36": 28036,
+      "45": 28045,
+      "50": 28050,
+      "52": 28052,
+      "63": 28063,
+      "67": 28067,
+      "68": 28068,
+      "69": 28069,
+      "72": 28072,
+      "73": 28073,
+      "76": 28076,
+      "78": 28078,
+      "80": 28080,
+      "81": 28081,
+      "82": 28082,
+      "83": 28083,
+      "84": 28084,
+      "87": 28087,
+      "88": 28088,
+      "91": 28091,
+      "251": 28501,
+      "252": 28252
+    }
+  },
+  "Storage": {
+    "Provider": "MySql",
+    "MySql": {
+      "Database": "dnf110_cloud",
+      "ServerUuid": "__SERVER_UUID__",
+      "ConnectionStringEnvironmentVariable": "S9A1_MYSQL_RUNTIME_CONNECTION",
+      "MaintenanceConnectionStringEnvironmentVariable": "S9A1_MYSQL_MAINTENANCE_CONNECTION",
+      "DatabaseId": ""
+    }
+  },
+  "Resources": {
+    "Pvf": "Data/Pvf/Script.pvf",
+    "ClientProfile": "Data/Client110Profile.json",
+    "Version": "110"
+  },
+  "Gameplay": {
+    "LocalAccountEnabled": true,
+    "RaidLobbiesEnabled": true,
+    "RaidBiddingDividendPolicy": "ExcludeBuyer",
+    "ClientDelegatedCombatEnabled": true,
+    "DisableFixedExpirations": true,
+    "ChannelScript": "Data/channel_info.etc",
+    "OperatorGmEnabled": false,
+    "GmAccounts": []
+  }
+}

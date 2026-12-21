@@ -2,6 +2,8 @@
 
 本套件面向 **Linux x64** 云服务器（Ubuntu 22.04/24.04、Debian 12、Rocky/AlmaLinux 9 等），内置 .NET 10 自包含运行时，无需在服务器安装 .NET SDK。
 
+需要 Docker Compose 部署时，见 [Docker 部署说明](Docker/README.md)。
+
 ## 架构特点
 - **客户端直连**：110CN 客户端直接连接云服务器公网 IP，**不经过登录器中转**，零转发延迟，启动游戏后可随时关闭登录器。
 - **零客户端注入**：通过 `TCLS_SHAREDMEMEMORY` 传入账号 `UIN` 与网关签发的 16 字节 `HMAC-SHA256` 原生票据（最长 12 小时有效）；游戏服在首包加密 `C1` 完成常量时间验签，非法连接绝不触碰数据库。

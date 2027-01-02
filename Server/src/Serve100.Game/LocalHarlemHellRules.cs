@@ -44,15 +44,33 @@ public static class LocalHarlemHellRules
     public const uint CasinoRoyaleDungeonId = 291100317u;
     public const uint FightClubDungeonId = 291100319u;
     public const uint SuperCelestialRiftDungeonId = 7191u;
+    public const uint DaybreakDungeonId = 530u; // 黎明裂缝 (Dungeon/Harlem/Daybreak/Daybreak.dgn)
+    public const uint DaybreakBossCode = 71030u; // 摩洛 (Monster/NewMonsters/Daybreak/Molech/Molech.mob)
 
-    // 95 版本哈林深渊入场材料（GmCatalog.json / PVF 实证）
+    // 95 版本哈林深渊入场材料与通行证（Script.pvf 实证）
     public const uint InvitationItemId = 3330u;        // 深渊派对邀请函
     public const uint CelestialStoneItemId = 10305821u; // 星空深渊灵石
+    public const uint SuperCelestialRiftPassItemId = 490013630u; // 超·星空裂缝通行证
 
-    // 95 版本哈林深渊核心掉落材料（GmCatalog.json / PVF 实证）
-    public const uint AberrantFragmentItemId = 10305616u;     // 异形碎片
+    // 所有国服 PVF 实证的超·星空裂缝通行证 ID（优先消耗，免扣邀请函与星空深渊灵石）
+    public static readonly ImmutableArray<uint> SuperCelestialRiftPassItemIds =
+    [
+        490013630u, 490013000u, 490013128u, 490013157u, 490013220u,
+        490013521u, 490013645u, 490013690u, 490013738u, 490013872u,
+        490013949u, 490013975u, 490013988u
+    ];
+
+    // 国服 PVF 实证的星空裂缝通行证 ID
+    public static readonly ImmutableArray<uint> CelestialRiftPassItemIds =
+    [
+        490013127u, 490013701u
+    ];
+
+    // 95 版本哈林深渊与黎明裂缝核心掉落材料（Script.pvf 实证：10305892=异形结晶, 10305893=异形碎片, 10305616=苍穹碎片）
+    public const uint AberrantCrystalItemId = 10305892u;      // 异形结晶
+    public const uint AberrantFragmentItemId = 10305893u;     // 异形碎片
     public const uint SkyWishItemId = 10305617u;              // 天空之愿
-    public const uint SkyFragmentItemId = 10305893u;          // 苍穹碎片
+    public const uint SkyFragmentItemId = 10305616u;          // 苍穹碎片
     public const uint EpicSoulItemId = 10158124u;             // 史诗灵魂
     public const uint SkyCardAlbumItemId = 10305618u;         // 苍穹卡片册
     public const uint HarlemHellCrystalItemId = 10305940u;    // 哈林深渊晶石
@@ -104,6 +122,8 @@ public static class LocalHarlemHellRules
 
     public static bool IsSuperCelestialRift(uint dungeonId) => dungeonId == SuperCelestialRiftDungeonId;
 
+    public static bool IsDaybreakDungeon(uint dungeonId) => dungeonId == DaybreakDungeonId;
+
     public static bool IsSupportedDungeon(uint dungeonId) => IsHarlemNormalDungeon(dungeonId) || IsSuperCelestialRift(dungeonId);
 
     public static bool IsSuperRiftBoss(uint monsterCode) => monsterCode is
@@ -142,7 +162,7 @@ public static class LocalHarlemHellRules
                 invCount,
                 "深渊派对邀请函",
                 dungeonName,
-                FreePassItemIds: [],
+                FreePassItemIds: SuperCelestialRiftPassItemIds,
                 AlternateMaterialItemIds: [])
             {
                 SecondaryMaterialItemId = CelestialStoneItemId,
@@ -219,7 +239,7 @@ public static class LocalHarlemHellRules
             reqInv,
             "深渊派对邀请函",
             modeName,
-            FreePassItemIds: [],
+            FreePassItemIds: isCelestialRift ? CelestialRiftPassItemIds : [],
             AlternateMaterialItemIds: [])
         {
             SecondaryMaterialItemId = reqStone > 0 ? CelestialStoneItemId : 0u,

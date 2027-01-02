@@ -22,6 +22,8 @@ internal static class LocalHarlemHellTests
         yield return ("Harlem hell MatchesPreparedVariant accepts ordinary, celestial, and super rift entries", () => { HarlemHell_MatchesPreparedVariant_AcceptsAppliedEntries(); return Task.CompletedTask; });
         yield return ("Harlem hell N29 writes specialFlag=1 when HellPartyFlag is enabled", () => { Client110Packets_N29EmitsHellPartySpecialFlag(); return Task.CompletedTask; });
         yield return ("Harlem hell party C16 wire forwards Field7 HellMode for ordinary hell, celestial rift, and normal run", PartyWireAndCoordinator_ForwardsHarlemHellMode);
+        yield return ("Harlem Super Celestial Rift prefers pass 490013630 over dual materials and fixes material IDs", () => { SuperCelestialRift_PrefersFreePass_AndMaterialIdsMatchPvf(); return Task.CompletedTask; });
+        yield return ("Daybreak (530) boss drops Aberrant Crystal, Aberrant Fragment, and Lv95 epic without leveling invitations", () => { Daybreak530_DropsAberrantCrystalAndFragment_WithoutInvitations(); return Task.CompletedTask; });
     }
 
     private static void Require(bool condition, string message)
@@ -738,5 +740,125 @@ internal static class LocalHarlemHellTests
         // 超·星空裂缝(消耗2灵石)期望返还必须严格低于单局2灵石消耗（2.4% => 期望0.48）
         double superExpectedStones = (double)superStoneBoxes * 20.0 / runs;
         Require(superExpectedStones < 1.0, $"Super rift stone box expected stones/run too high: {superExpectedStones:F2} ({superStoneBoxes}/{runs})");
+    }
+
+    private static void SuperCelestialRift_PrefersFreePass_AndMaterialIdsMatchPvf()
+    {
+        // PVF 实证材料 ID：10305892=异形结晶, 10305893=异形碎片, 10305616=苍穹碎片
+        Require(LocalHarlemHellRules.AberrantCrystalItemId == 10305892u, "AberrantCrystalItemId must be 10305892");
+        Require(LocalHarlemHellRules.AberrantFragmentItemId == 10305893u, "AberrantFragmentItemId must be 10305893");
+        Require(LocalHarlemHellRules.SkyFragmentItemId == 10305616u, "SkyFragmentItemId must be 10305616");
+
+        var maps = new Dictionary<uint, string>
+        {
+            [92686] = SimpleMap(1001),
+            [92687] = SimpleMap(1002),
+            [92688] = SimpleMap(1003),
+            [92689] = SimpleMap(LocalHarlemHellRules.SuperRiftBossCode1, "[boss]"),
+            [92690] = SimpleMap(LocalHarlemHellRules.SuperRiftBossCode2, "[boss]"),
+            [92697] = SimpleMap(LocalHarlemHellRules.SuperRiftSpecialBossCode, "[boss]")
+        };
+        var def = LocalDungeonCatalog.ParseDefinition(
+            LocalHarlemHellRules.SuperCelestialRiftDungeonId, SuperRiftDgn, id => maps[id], _ => true,
+            mazeIndex: 0, mainline: true, optionalRank: true, isClient110: true)!;
+        var applied = LocalHarlemHellRules.ApplyEntry(def, requestedHellMode: 2, seed: 7u);
+        var cost = applied.MaterialEntryCost!;
+        Require(cost.FreePassItemIds.Contains(LocalHarlemHellRules.SuperCelestialRiftPassItemId),
+            "Super Celestial Rift must allow 490013630 free pass");
+
+        string validHash = new string('D', 64);
+        var passTpl = new LocalItemTemplate(LocalHarlemHellRules.SuperCelestialRiftPassItemId, LocalItemKind.Stackable, 65, 120, ushort.MaxValue, 9999, 0, 1, 0xFFFF, validHash);
+        var invTpl = new LocalItemTemplate(LocalHarlemHellRules.InvitationItemId, LocalItemKind.Stackable, 121, 176, ushort.MaxValue, 9999, 0, 1, 0xFFFF, validHash);
+        var stoneTpl = new LocalItemTemplate(LocalHarlemHellRules.CelestialStoneItemId, LocalItemKind.Stackable, 121, 176, ushort.MaxValue, 9999, 0, 1, 0xFFFF, validHash);
+
+        var owner = Guid.NewGuid();
+        var character = CashOwlPurchaseTests.Character with { Gameplay = CashOwlPurchaseTests.Character.Gameplay with { Initialized = true } };
+        var account = new LocalAccountSnapshot("local", owner, 1, LocalEntryPhase.TownReady, [character], character);
+        var empty = new LocalAssetsSnapshot(owner, 1, character.Id, 0, []);
+
+        // 仅持有 1 张超·星空裂缝通行证（无邀请函、无灵石）必须放行且只扣 1 张通行证
+        var passOnly = LocalAssetMutations.PlanChange(account, empty, [], [new(passTpl, 2, new(0, 0))], new());
+        Require(cost.TryPlanAdmission(passOnly, DateTimeOffset.UtcNow, fatigueAvailable: true, out var passOnlyDebits, out _, out _),
+            "490013630 pass alone must admit into Super Celestial Rift");
+        Require(passOnlyDebits.Length == 1 && passOnlyDebits[0].Count == 1 && passOnlyDebits[0].InstanceId == passOnly.Items.Single().InstanceId,
+            "Pass admission must debit exactly 1 pass");
+
+        // 同时持有通行证与双材料时，必须优先扣通行证，不扣邀请函与星空灵石
+        var passAndMats = LocalAssetMutations.PlanChange(account, empty, [],
+            [new(passTpl, 1, new(0, 0)), new(invTpl, 100, new(0, 0)), new(stoneTpl, 20, new(0, 0))], new());
+        var passAssetId = passAndMats.Items.Single(i => i.Template.TemplateId == LocalHarlemHellRules.SuperCelestialRiftPassItemId).InstanceId;
+        Require(cost.TryPlanAdmission(passAndMats, DateTimeOffset.UtcNow, fatigueAvailable: true, out var mixedDebits, out _, out _),
+            "Mixed inventory must admit using pass");
+        Require(mixedDebits.Length == 1 && mixedDebits[0].InstanceId == passAssetId,
+            "Must prefer free pass over invitations and celestial stones");
+    }
+
+    private static void Daybreak530_DropsAberrantCrystalAndFragment_WithoutInvitations()
+    {
+        const string hellTable = """
+[drop area]
+54
+[drop epic item list]
+1 100060598 19297 100260565 19297
+[/drop epic item list]
+""";
+        string validHash = new string('E', 64);
+        LocalItemTemplate MakeEquip(uint id, LocalItemKind kind)
+            => new(id, kind, 9, 40, kind == LocalItemKind.Weapon ? (ushort)12 : (ushort)14, 1, 35, 95, 0xFFFF, validHash);
+        LocalItemTemplate MakeMat(uint id)
+            => new(id, LocalItemKind.Stackable, 65, 120, ushort.MaxValue, 9999, 0, 1, 0xFFFF, validHash);
+
+        var mats = new Dictionary<uint, LocalItemTemplate>
+        {
+            [100060598u] = MakeEquip(100060598u, LocalItemKind.Weapon),
+            [100260565u] = MakeEquip(100260565u, LocalItemKind.Equipment),
+            [LocalHarlemHellRules.AberrantCrystalItemId] = MakeMat(LocalHarlemHellRules.AberrantCrystalItemId),
+            [LocalHarlemHellRules.AberrantFragmentItemId] = MakeMat(LocalHarlemHellRules.AberrantFragmentItemId),
+            [LocalHarlemHellRules.InvitationItemId] = MakeMat(LocalHarlemHellRules.InvitationItemId)
+        };
+
+        var catalog = LocalHarlemHellDropCatalog.Parse(hellTable, id => mats.GetValueOrDefault(id))!;
+        var boss = new LocalDungeonMonster(LocalHarlemHellRules.DaybreakBossCode, 95, Type: 3, BlocksRoom: true);
+        var trash = new LocalDungeonMonster(107001269u, 95, Type: 0, BlocksRoom: true);
+        var room = new LocalDungeonRoom(3, 2, 41207, [boss], 0);
+        var def = new LocalDungeonDefinition(LocalHarlemHellRules.DaybreakDungeonId, 95, 0, 3, 2, room)
+        {
+            BasisLevel = 95,
+            Difficulty = 3,
+            Rooms = [room],
+            ActiveHarlemHellMode = LocalHarlemHellRules.ModeNone
+        };
+
+        uint[] validCrystalCounts = [50u, 55u, 60u, 65u, 70u, 75u, 100u];
+        int epicDrops = 0;
+        for (int i = 0; i < 300; i++)
+        {
+            var state = new LocalDungeonState(Guid.NewGuid(), 1, 1, LocalDungeonPhase.Ready, 49, [LocalHarlemHellRules.DaybreakDungeonId])
+            {
+                Definition = def,
+                Room = room,
+                RunId = new Guid(i + 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2),
+                Seed = (uint)(2000 + i)
+            };
+
+            Require(catalog.RollLevelingInvitationDrop(state, 402, boss) is null,
+                "Daybreak (530) boss must NOT roll leveling invitation drops (3330)");
+            Require(catalog.Roll(state, 403, trash).IsEmpty,
+                "Daybreak (530) non-boss must not trigger boss crystal loot");
+
+            var drops = catalog.Roll(state, 402, boss);
+            var crystal = drops.SingleOrDefault(d => d.Template?.TemplateId == LocalHarlemHellRules.AberrantCrystalItemId);
+            var fragment = drops.SingleOrDefault(d => d.Template?.TemplateId == LocalHarlemHellRules.AberrantFragmentItemId);
+            Require(crystal is not null && validCrystalCounts.Contains(crystal.StackCount),
+                $"Daybreak boss must drop valid PVF Aberrant Crystal tier, got {crystal?.StackCount}");
+            Require(fragment is not null && fragment.StackCount is >= 10 and <= 20,
+                $"Daybreak boss must drop 10..20 Aberrant Fragments, got {fragment?.StackCount}");
+            Require(!drops.Any(d => d.Template?.TemplateId == LocalHarlemHellRules.InvitationItemId),
+                "Daybreak boss must not drop invitations");
+            if (drops.Any(d => d.Template?.TemplateId is 100060598u or 100260565u))
+                epicDrops++;
+        }
+
+        Require(epicDrops is >= 10 and <= 60, $"Daybreak Lv95 epic rate should be ~10% over 300 runs, got {epicDrops}/300");
     }
 }

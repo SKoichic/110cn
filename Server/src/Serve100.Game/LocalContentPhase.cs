@@ -58,7 +58,12 @@ public static class LocalContentPhaseRules
 
     private static readonly ImmutableHashSet<ushort> Phase5EventIds = [640, 642, 2666, 826, 2370];
     private static readonly ImmutableHashSet<ushort> Phase4EventIds = [776, 641, 621, 313];
-    private static readonly ImmutableHashSet<ushort> Phase3EventIds = [368, 851, 518, 2208, 2701, 2660, 2699, 4163, 10014, 2520];
+    private static readonly ImmutableHashSet<ushort> Phase3EventIds =
+    [
+        368, 851, 518, 2208, 2701, 2660, 2699, 4163, 10014, 2520,
+        // 2023/2024 110级城镇节日 NPC、噩梦回廊(2692)与耕耘/夏日/金秋/新春活动开关
+        2535, 2691, 2692, 2677, 2682, 428, 4123, 349, 389, 2696, 2693, 426, 10006, 2505, 2506, 2631
+    ];
     private static readonly ImmutableHashSet<ushort> Phase2EventIds = [4171, 181, 462, 482, 2548];
 
     public static LocalContentPhase Parse(string? value)

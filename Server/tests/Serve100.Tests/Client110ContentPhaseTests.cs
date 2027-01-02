@@ -184,8 +184,9 @@ internal static class Client110ContentPhaseTests
         var e95 = c95.GetActiveEventIds().ToHashSet();
         Assert(!e95.Contains(4171) && !e95.Contains(368) && !e95.Contains(851) && !e95.Contains(518)
             && !e95.Contains(2208) && !e95.Contains(313) && !e95.Contains(2370) && !e95.Contains(2666)
-            && !e95.Contains(2699) && !e95.Contains(4163) && !c95.DaphneEnabled,
-            "Cap95 must hide 100/110/Seon events and 110 native attendance");
+            && !e95.Contains(2699) && !e95.Contains(4163) && !e95.Contains(2535) && !e95.Contains(2692)
+            && !c95.DaphneEnabled,
+            "Cap95 must hide 100/110/Seon events, 2023/2024 town NPC switches and 110 native attendance");
         Assert(e95.Contains(2156) && e95.Contains(2554) && e95.Contains(266), "Cap95 keeps generic/2020s festival events");
 
         var e100 = baseCatalog.ForContentPhase(LocalContentPhase.Cap100).GetActiveEventIds().ToHashSet();
@@ -308,6 +309,15 @@ internal static class Client110ContentPhaseTests
             Assert(prog95.ThresholdForNext(94) < long.MaxValue, "Lv94->95 threshold must remain valid");
             Assert(prog95.ThresholdForNext(95) == long.MaxValue, "Lv95->96 threshold must be clamped to MaxValue");
             Assert(prog95.ExperiencePresentation is { MaximumLevel: 95 }, "ExperiencePresentation must cap at 95");
+
+            // 验证 110 级黄金胶囊在 Cap95 下可给低级角色使用并精准钳位到 95 级
+            var skills = new LocalSkillCatalog(pvf);
+            skills.Prepare([0]);
+            var (seedAccount, _, _) = LocalDamageFontTests.Seed();
+            var lowChar = seedAccount.Selected! with { Level = 1, Job = 0 };
+            byte clampedTarget = (byte)Math.Min((int)110, prog95.EffectiveMaxLevel);
+            var boosted = LocalLevel100CapsuleRules.Use(lowChar, clampedTarget, 1u, prog95, skills);
+            Assert(boosted.Level == 95, $"110-cap capsule under Cap95 must clamp character to Lv95, got {boosted.Level}");
 
             var ewCatalog = new LocalEvildomWarCatalog(pvf, unlimitedChallenges: false);
             int modeCount = ewCatalog.Prepare();

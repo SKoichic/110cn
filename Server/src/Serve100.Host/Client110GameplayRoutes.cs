@@ -196,7 +196,10 @@ internal static class Client110GameplayRoutes
         }
         foreach (var kvp in Client110GrowthModule.BuildCommandHandlers(battlePass110, quests110, unlockSpecialChannelQuests110))
             builder.AddUnique(RouteTableBuilder.GameKey(kvp.Key), kvp.Value, "Client110Growth");
-        var returnCatalog = services.GetService<Client110ReturnSupport>()?.Catalog;
+        var contentPhase110 = festival110.ContentPhase;
+        var returnCatalog = contentPhase110 >= LocalContentPhase.Cap110Basic
+            ? services.GetService<Client110ReturnSupport>()?.Catalog
+            : null;
         var achievements = services.GetService<Client110AchievementSupport>()?.Catalog;
         var achievementStore = achievements is not null ? services.GetService<IClient110AchievementStore>() : null;
         if (achievements is not null && achievementStore is not null)
@@ -445,7 +448,9 @@ internal static class Client110GameplayRoutes
                 includeBakalCombatReport: false),
             "Client110Bridge");
         builder.AddRangeUnique(new Client110TrainingRoomModule().Routes(), "Client110TrainingRoom");
-        var dnlStore110 = services.GetService<IClient110DungeonAndLifeStore>();
+        var dnlStore110 = contentPhase110 >= LocalContentPhase.Cap110Basic
+            ? services.GetService<IClient110DungeonAndLifeStore>()
+            : null;
         builder.AddRangeUnique(
             new Client110DungeonAndLifeModule(dnlStore110 ?? new InMemoryClient110DungeonAndLifeStore()).Routes(),
             "Client110DungeonAndLife");
@@ -487,7 +492,7 @@ internal static class Client110GameplayRoutes
             clock: clock110,
             growthSupportCatalog: growthSupportCatalog110,
             expertJobs: expertJobs110,
-            elvenmereStore: advStore110);
+            elvenmereStore: contentPhase110 >= LocalContentPhase.Cap100 ? advStore110 : null);
 
         builder.WrapManyGame([LocalEntryPackets.SyncOpcode, LocalEntryPackets.BootstrapOpcode], friends110.WrapEntry);
         builder.WrapManyGame([LocalEntryPackets.SyncOpcode, LocalEntryPackets.BootstrapOpcode], communityStatus110.WrapEntry);

@@ -183,14 +183,16 @@ internal static class Client110ContentPhaseTests
         var c95 = baseCatalog.ForContentPhase(LocalContentPhase.Cap95);
         var e95 = c95.GetActiveEventIds().ToHashSet();
         Assert(!e95.Contains(368) && !e95.Contains(851) && !e95.Contains(518)
-            && !e95.Contains(2208) && !e95.Contains(313) && !e95.Contains(2370) && !e95.Contains(2666)
+            && !e95.Contains(2666)
             && !e95.Contains(2699) && !e95.Contains(4163) && !e95.Contains(2535) && !e95.Contains(2692)
             && !e95.Contains(2599) && !e95.Contains(2687) && !e95.Contains(2514)
-            && !e95.Contains(2156) && !e95.Contains(2554) && !e95.Contains(2284)
+            && !e95.Contains(2554) && !e95.Contains(2284)
             && !c95.DaphneEnabled,
-            "Cap95 must hide all 110/Seon/2021-2024 events, lottery/exchange switches and 110 native attendance");
-        Assert(e95.Contains(4171) && e95.Contains(2528) && e95.Contains(266) && e95.Contains(2636),
-            "Cap95 keeps 95-compatible events (Fate 4171, GuildFestival 2528, Mileage 266, Danjin 2636)");
+            "Cap95 must hide all 110/Seon/2023-2024 events, lottery/exchange switches and 110 growth support");
+        Assert(e95.Contains(2370) && e95.Contains(313) && e95.Contains(2208)
+            && e95.Contains(2156) && e95.Contains(2532)
+            && e95.Contains(4171) && e95.Contains(2528) && e95.Contains(266) && e95.Contains(2636),
+            "Cap95 opens native UI attendance (2370/313/2208), package exchange NPCs (2156/2532), Fate 4171, GuildFestival 2528, Mileage 266, Danjin 2636");
         Assert(!LocalContentPhaseRules.IsEventAllowed(LocalContentPhase.Cap95, 2514)
             && !LocalContentPhaseRules.IsEventAllowed(LocalContentPhase.Cap95, 2548)
             && !LocalContentPhaseRules.IsEventAllowed(LocalContentPhase.Cap95, 2520),
@@ -214,17 +216,17 @@ internal static class Client110ContentPhaseTests
             "Cap110Basic unlocks 2023/2024 packages");
 
         var e100 = baseCatalog.ForContentPhase(LocalContentPhase.Cap100).GetActiveEventIds().ToHashSet();
-        Assert(e100.Contains(4171) && e100.Contains(2156) && e100.Contains(2554) && !e100.Contains(2208) && !e100.Contains(368) && !e100.Contains(2599),
+        Assert(e100.Contains(4171) && e100.Contains(2156) && e100.Contains(2554) && e100.Contains(2370) && e100.Contains(313) && e100.Contains(2208) && !e100.Contains(368) && !e100.Contains(2599),
             "Cap100 unlocks 100/2021 festival events while keeping 110 events locked");
 
         var cBasic = baseCatalog.ForContentPhase(LocalContentPhase.Cap110Basic);
         var eBasic = cBasic.GetActiveEventIds().ToHashSet();
-        Assert(eBasic.Contains(2208) && eBasic.Contains(368) && eBasic.Contains(2599) && eBasic.Contains(2687) && cBasic.DaphneEnabled && !eBasic.Contains(313) && !eBasic.Contains(2370),
-            "Cap110Basic unlocks Weekly 2208, Growth Support, 2599/2687, keeps 313/2370 locked");
+        Assert(eBasic.Contains(2208) && eBasic.Contains(368) && eBasic.Contains(2599) && eBasic.Contains(2687) && cBasic.DaphneEnabled && !eBasic.Contains(2666),
+            "Cap110Basic unlocks Growth Support, 2599/2687 and Daphne, keeps Seon 2666 locked");
 
         var eLegion = baseCatalog.ForContentPhase(LocalContentPhase.Cap110Legion).GetActiveEventIds().ToHashSet();
-        Assert(eLegion.Contains(313) && !eLegion.Contains(2370) && !eLegion.Contains(2666),
-            "Cap110Legion unlocks HoneyTime 313, keeps 2370/2666 locked");
+        Assert(eLegion.Contains(313) && !eLegion.Contains(2666),
+            "Cap110Legion keeps Seon 2666 locked");
 
         var eFull = baseCatalog.ForContentPhase(LocalContentPhase.Cap110Full).GetActiveEventIds().ToHashSet();
         Assert(eFull.Contains(2370) && eFull.Contains(2666) && !eFull.Contains(521),

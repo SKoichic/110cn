@@ -56,19 +56,19 @@ public static class LocalContentPhaseRules
         100003431u, 100003432u, 100003433u, 100003434u
     ];
 
-    private static readonly ImmutableHashSet<ushort> Phase5EventIds = [640, 642, 2666, 826, 2370];
-    private static readonly ImmutableHashSet<ushort> Phase4EventIds = [776, 641, 621, 313];
+    private static readonly ImmutableHashSet<ushort> Phase5EventIds = [640, 642, 2666, 826];
+    private static readonly ImmutableHashSet<ushort> Phase4EventIds = [776, 641, 621];
     private static readonly ImmutableHashSet<ushort> Phase3EventIds =
     [
-        368, 851, 518, 2208, 2701, 2660, 2699, 4163, 10014, 2520,
+        368, 851, 518, 2701, 2660, 2699, 4163, 10014, 2520,
         // 110 仲夏抽奖(2599)、2023/2024 节日材料兑换(2687)、赛丽亚房间110周常猫(2514)
         2599, 2687, 2514,
         // 2023/2024 110级城镇节日 NPC、噩梦回廊(2692)与耕耘/夏日/金秋/新春活动开关
         2535, 2691, 2692, 2677, 2682, 428, 4123, 349, 389, 2696, 2693, 426, 10006, 2505, 2506, 2631
     ];
-    // 100 级起开放的活动：安徒恩Lv100(181)、希洛克(462)、奥兹玛(482)、国服周任务(2548)、2021新春花篮/收集箱/狂欢(2156/2554/2284)
-    // 命运的抉择Ⅱ(4171) 下放至 Cap95 开放作为 95 阶段可玩常驻活动
-    private static readonly ImmutableHashSet<ushort> Phase2EventIds = [181, 462, 482, 2548, 2156, 2554, 2284];
+    // 100 级起开放的活动：安徒恩Lv100(181)、希洛克(462)、奥兹玛(482)、国服周任务(2548)、2021新春收集箱/狂欢(2554/2284)
+    // 三大经典 UI 活动(2370每日签到/313累积在线/2208每周奔跑)、花篮NPC(2156/2532)与命运的抉择Ⅱ(4171)在 Cap95 起开放（由各阶段 PVF 提供匹配奖励）
+    private static readonly ImmutableHashSet<ushort> Phase2EventIds = [181, 462, 482, 2548, 2554, 2284];
 
     public static LocalContentPhase Parse(string? value)
     {

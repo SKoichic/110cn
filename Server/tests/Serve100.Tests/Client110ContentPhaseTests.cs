@@ -215,6 +215,14 @@ internal static class Client110ContentPhaseTests
             && LocalContentPhaseRules.IsCashOfferAllowed(LocalContentPhase.Cap110Basic, 109001u, out _),
             "Cap110Basic unlocks 2023/2024 packages");
 
+        Assert(LocalServerActivities.IsActive(2532, isClient110: true) && LocalServerActivities.IsActive(2156, isClient110: true),
+            "110CN must activate Nolan(2532) and AutumnBasket(2156) shop visibility events");
+
+        // 黎明裂缝(530)等 95 级特殊副本在 C16 尾部携带 NativeExtension=0xFFFFFFFF，SupportedOptions110 必须放行
+        var dawnCreviceEnter = new EnterDungeonRequest(530u, 3, 0, 0, 0, ushort.MaxValue, 0, 0, 0, 0, uint.MaxValue);
+        Assert(Client110DungeonModule.SupportedOptions110(dawnCreviceEnter),
+            "SupportedOptions110 must admit 110CN Dawn Crevice (530) with NativeExtension=0xFFFFFFFF");
+
         var e100 = baseCatalog.ForContentPhase(LocalContentPhase.Cap100).GetActiveEventIds().ToHashSet();
         Assert(e100.Contains(4171) && e100.Contains(2156) && e100.Contains(2554) && e100.Contains(2370) && e100.Contains(313) && e100.Contains(2208) && !e100.Contains(368) && !e100.Contains(2599),
             "Cap100 unlocks 100/2021 festival events while keeping 110 events locked");

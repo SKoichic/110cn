@@ -35,7 +35,8 @@ public static partial class Client110DungeonModule
 
         // 110CN 普通/英豪/高级/深渊地下城（如 Gate 324/326/327/329/352/353/354 白图英豪、
         // 均衡仲裁者 100003305、风暴逆鳞 100003295）可能携带英豪难度(5..9)及原生模式标记(Field7/8/15/Flag)；
-        // 艾尔文泪湖 (100003126) 的 Field5 携带选区起始层号 (1/36/61/86, 范围 0..100)。
+        // 艾尔文泪湖 (100003126) 的 Field5 携带选区起始层号 (1/36/61/86, 范围 0..100)；
+        // 哈林黎明裂缝 (530) 等 95 级特殊地下城在 C16 尾部 NativeExtension 携带 0xFFFFFFFF 哨兵值。
         // 实际准入仍由 LocalDungeon.cs 严格校验 run.Permissions。
         ushort maxField5 = request.Dungeon == Client110ElvenmereModule.DungeonId ? (ushort)100 : (ushort)10;
         if (request.Dungeon <= int.MaxValue
@@ -47,7 +48,7 @@ public static partial class Client110DungeonModule
             && request.Field11 == 0
             && request.Field15 <= 1
             && request.Flag <= 1
-            && request.NativeExtension is null or 0)
+            && request.NativeExtension is null or 0 or uint.MaxValue)
         {
             return true;
         }

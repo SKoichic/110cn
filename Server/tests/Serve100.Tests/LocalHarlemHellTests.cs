@@ -24,6 +24,9 @@ internal static class LocalHarlemHellTests
         yield return ("Harlem hell party C16 wire forwards Field7 HellMode for ordinary hell, celestial rift, and normal run", PartyWireAndCoordinator_ForwardsHarlemHellMode);
         yield return ("Harlem Super Celestial Rift prefers pass 490013630 over dual materials and fixes material IDs", () => { SuperCelestialRift_PrefersFreePass_AndMaterialIdsMatchPvf(); return Task.CompletedTask; });
         yield return ("Daybreak (530) boss drops Aberrant Crystal, Aberrant Fragment, and Lv95 epic without leveling invitations", () => { Daybreak530_DropsAberrantCrystalAndFragment_WithoutInvitations(); return Task.CompletedTask; });
+        yield return ("Tayberrs (291100320/291100322/5349) entry costs and boss drops match PVF without leveling invitations", () => { Tayberrs_EntryCost_AndBossDrops_MatchPvf(); return Task.CompletedTask; });
+        yield return ("Harlem Assault N1524/C1539/ACK1539 wire format, weekday rotation, and daily persistence", AssaultMode_ProtocolAndDailyRotation_MatchesDNF);
+        yield return ("Harlem Assault boss drops Dark Passage Proof and Useful Junk without invitations and catalog includes Tayberrs+Assault", () => { AssaultMode_BossDrops_AndCatalogInclusion(); return Task.CompletedTask; });
     }
 
     private static void Require(bool condition, string message)
@@ -860,5 +863,187 @@ internal static class LocalHarlemHellTests
         }
 
         Require(epicDrops is >= 10 and <= 60, $"Daybreak Lv95 epic rate should be ~10% over 300 runs, got {epicDrops}/300");
+    }
+
+    private static void Tayberrs_EntryCost_AndBossDrops_MatchPvf()
+    {
+        var normalCost = LocalHarlemHellRules.TayberrsMaterialEntryCost(LocalHarlemHellRules.TayberrsNormalDungeonId)!;
+        Require(normalCost.MaterialItemId == LocalHarlemHellRules.RefinedTerraniumItemId && normalCost.MaterialCount == 1u,
+            "Tayberrs normal must require 1 Refined Terranium (10158964)");
+        var singleCost = LocalHarlemHellRules.TayberrsMaterialEntryCost(LocalHarlemHellRules.TayberrsSingleDungeonId)!;
+        Require(singleCost.MaterialItemId == LocalHarlemHellRules.RefinedTerraniumItemId && singleCost.MaterialCount == 1u,
+            "Tayberrs single must require 1 Refined Terranium (10158964)");
+        var guideCost = LocalHarlemHellRules.TayberrsMaterialEntryCost(LocalHarlemHellRules.TayberrsGuideDungeonId)!;
+        Require(guideCost.MaterialItemId == LocalHarlemHellRules.TerraniumItemId && guideCost.MaterialCount == 6u,
+            "Tayberrs guide must require 6 Terranium (10158700)");
+        Require(LocalHarlemHellRules.TayberrsMaterialEntryCost(530u) is null, "Non-Tayberrs must return null cost");
+
+        const string hellTable = """
+[drop area]
+54
+[drop epic item list]
+1 100060598 19297 100260565 19297
+[/drop epic item list]
+""";
+        string validHash = new string('F', 64);
+        LocalItemTemplate MakeEquip(uint id, LocalItemKind kind)
+            => new(id, kind, 9, 40, kind == LocalItemKind.Weapon ? (ushort)12 : (ushort)14, 1, 35, 95, 0xFFFF, validHash);
+        LocalItemTemplate MakeMat(uint id)
+            => new(id, LocalItemKind.Stackable, 65, 120, ushort.MaxValue, 9999, 0, 1, 0xFFFF, validHash);
+
+        var mats = new Dictionary<uint, LocalItemTemplate>
+        {
+            [100060598u] = MakeEquip(100060598u, LocalItemKind.Weapon),
+            [100260565u] = MakeEquip(100260565u, LocalItemKind.Equipment),
+            [LocalHarlemHellRules.SkyFragmentItemId] = MakeMat(LocalHarlemHellRules.SkyFragmentItemId),
+            [LocalHarlemHellRules.SkyWishItemId] = MakeMat(LocalHarlemHellRules.SkyWishItemId),
+            [LocalHarlemHellRules.CelestialStoneItemId] = MakeMat(LocalHarlemHellRules.CelestialStoneItemId),
+            [LocalHarlemHellRules.CelestialRiftRawStoneItemId] = MakeMat(LocalHarlemHellRules.CelestialRiftRawStoneItemId),
+            [LocalHarlemHellRules.SkyCardAlbumItemId] = MakeMat(LocalHarlemHellRules.SkyCardAlbumItemId),
+            [LocalHarlemHellRules.InvitationItemId] = MakeMat(LocalHarlemHellRules.InvitationItemId)
+        };
+        var catalog = LocalHarlemHellDropCatalog.Parse(hellTable, id => mats.GetValueOrDefault(id))!;
+
+        var boss = new LocalDungeonMonster(59101u, 130, Type: 3, BlocksRoom: true);
+        var room = new LocalDungeonRoom(5, 0, 292104948u, [boss], 0);
+        foreach (var (dgnId, expFrag, expWish, expStone) in new (uint, uint, uint, uint)[]
+        {
+            (LocalHarlemHellRules.TayberrsNormalDungeonId, 30u, 10u, 2u),
+            (LocalHarlemHellRules.TayberrsSingleDungeonId, 24u, 8u, 2u),
+            (LocalHarlemHellRules.TayberrsGuideDungeonId, 18u, 6u, 1u)
+        })
+        {
+            var def = new LocalDungeonDefinition(dgnId, 95, 0, 5, 0, room) { BasisLevel = 130, Difficulty = 2, Rooms = [room] };
+            var state = new LocalDungeonState(Guid.NewGuid(), 1, 1, LocalDungeonPhase.Ready, 45, [dgnId])
+            {
+                Definition = def, Room = room, RunId = Guid.NewGuid(), Seed = 777u
+            };
+            Require(catalog.RollLevelingInvitationDrop(state, 402, boss) is null, $"Tayberrs {dgnId} must not drop leveling invitations");
+            var drops = catalog.Roll(state, 402, boss);
+            Require(drops.Single(d => d.Template?.TemplateId == LocalHarlemHellRules.SkyFragmentItemId).StackCount == expFrag,
+                $"Tayberrs {dgnId} Sky Fragment mismatch");
+            Require(drops.Single(d => d.Template?.TemplateId == LocalHarlemHellRules.SkyWishItemId).StackCount == expWish,
+                $"Tayberrs {dgnId} Sky Wish mismatch");
+            Require(drops.Single(d => d.Template?.TemplateId == LocalHarlemHellRules.CelestialStoneItemId).StackCount == expStone,
+                $"Tayberrs {dgnId} Celestial Stone mismatch");
+        }
+    }
+
+    private static async Task AssaultMode_ProtocolAndDailyRotation_MatchesDNF()
+    {
+        // N1524: 5B [normalClears, hiddenClears, weekday, 0, 0]
+        byte[] n1524 = Client110DungeonPackets.AssaultModeDailyInfoN1524(2, 0, 6);
+        Require(n1524.SequenceEqual(new byte[] { 2, 0, 6, 0, 0 }), "N1524 must encode 5B layout");
+
+        // C1539: 4B U32(baseDungeonId)
+        byte[] c1539 = new byte[4];
+        BinaryPrimitives.WriteUInt32LittleEndian(c1539, LocalHarlemHellRules.AssaultNormalBaseDungeonId);
+        Require(Client110DungeonPackets.ReadAssaultModeSelect(c1539) == 7300u, "C1539 must decode 7300");
+
+        // ACK1539: 9B accepted / 3B rejected
+        byte[] ackOk = Client110DungeonPackets.AssaultModeSelectAccepted(7328u);
+        Require(ackOk.Length == 9 && ackOk[0] == 1 && BinaryPrimitives.ReadUInt32LittleEndian(ackOk.AsSpan(1, 4)) == 7328u
+            && BinaryPrimitives.ReadUInt32LittleEndian(ackOk.AsSpan(5, 4)) == 0u, "ACK1539 accepted must be 9B");
+        byte[] ackFail = Client110DungeonPackets.AssaultModeSelectRejected(0xEC);
+        Require(ackFail.Length == 3 && ackFail[0] == 0 && BinaryPrimitives.ReadUInt16LittleEndian(ackFail.AsSpan(1, 2)) == 0xEC,
+            "ACK1539 rejected must be 3B");
+
+        // Target rotation checks (normal 5 maps, hidden 6 maps by weekday 0..6)
+        for (uint seed = 0; seed < 10; seed++)
+        {
+            uint target = LocalHarlemHellRules.SelectAssaultTargetDungeon(7300u, 3, seed)!.Value;
+            Require(LocalHarlemHellRules.IsAssaultNormalDungeon(target), $"7300 must map to normal assault map, got {target}");
+        }
+        Require(LocalHarlemHellRules.SelectAssaultTargetDungeon(7327u, 0, 0) == 7326u, "Sunday hidden assault must be 7326");
+        Require(LocalHarlemHellRules.SelectAssaultTargetDungeon(7327u, 1, 0) == 7320u, "Monday hidden assault must be 7320");
+        Require(LocalHarlemHellRules.SelectAssaultTargetDungeon(7327u, 2, 0) == 7321u, "Tuesday hidden assault must be 7321");
+        Require(LocalHarlemHellRules.SelectAssaultTargetDungeon(7327u, 3, 0) == 7323u, "Wednesday hidden assault must be 7323");
+        Require(LocalHarlemHellRules.SelectAssaultTargetDungeon(7327u, 4, 0) == 7324u, "Thursday hidden assault must be 7324");
+        Require(LocalHarlemHellRules.SelectAssaultTargetDungeon(7327u, 5, 0) == 7325u, "Friday hidden assault must be 7325");
+        Require(LocalHarlemHellRules.SelectAssaultTargetDungeon(7327u, 6, 0) == 7326u, "Saturday hidden assault must be 7326");
+        Require(LocalHarlemHellRules.SelectAssaultTargetDungeon(9999u, 1, 0) is null, "Unknown base dungeon must return null");
+
+        // Daily persistence + 06:00 Beijing reset check
+        var store = new InMemoryClient110AdvancedDungeonStore();
+        var day1 = new DateTimeOffset(2027, 1, 2, 10, 0, 0, TimeSpan.FromHours(8)); // Saturday 10:00 BJT
+        var (_, wd1) = LocalHarlemHellRules.CurrentAssaultDayAndWeekday(day1);
+        Require(wd1 == 6, $"Expected Saturday(6), got {wd1}");
+
+        var s0 = await LocalHarlemHellRules.ReadAssaultStateAsync(store, "acc_assault", 11, day1);
+        Require(s0.NormalClears == 0 && s0.HiddenClears == 0, "Initial assault state must be 0/0");
+        var s1 = await LocalHarlemHellRules.RecordAssaultClearAsync(store, "acc_assault", 11, 7328u, day1);
+        var s2 = await LocalHarlemHellRules.RecordAssaultClearAsync(store, "acc_assault", 11, 7330u, day1);
+        var s3 = await LocalHarlemHellRules.RecordAssaultClearAsync(store, "acc_assault", 11, 7332u, day1);
+        var s4 = await LocalHarlemHellRules.RecordAssaultClearAsync(store, "acc_assault", 11, 7326u, day1);
+        Require(s1.NormalClears == 1 && s2.NormalClears == 2 && s3.NormalClears == 3 && s4.HiddenClears == 1,
+            "Assault clears must accumulate across normal and hidden dungeons");
+
+        // Next day after 06:00 BJT resets counts to 0
+        var day2 = new DateTimeOffset(2027, 1, 3, 6, 1, 0, TimeSpan.FromHours(8)); // Sunday 06:01 BJT
+        var (_, wd2) = LocalHarlemHellRules.CurrentAssaultDayAndWeekday(day2);
+        Require(wd2 == 0, $"Expected Sunday(0), got {wd2}");
+        var sNext = await LocalHarlemHellRules.ReadAssaultStateAsync(store, "acc_assault", 11, day2);
+        Require(sNext.NormalClears == 0 && sNext.HiddenClears == 0, "Assault counts must reset after 06:00 BJT");
+    }
+
+    private static void AssaultMode_BossDrops_AndCatalogInclusion()
+    {
+        const string hellTable = """
+[drop area]
+54
+[drop epic item list]
+1 100060598 19297
+[/drop epic item list]
+""";
+        string validHash = new string('A', 64);
+        LocalItemTemplate MakeMat(uint id)
+            => new(id, LocalItemKind.Stackable, 65, 120, ushort.MaxValue, 9999, 0, 1, 0xFFFF, validHash);
+        var mats = new Dictionary<uint, LocalItemTemplate>
+        {
+            [LocalHarlemHellRules.DarkPassageProofItemId] = MakeMat(LocalHarlemHellRules.DarkPassageProofItemId),
+            [LocalHarlemHellRules.UsefulJunkItemId] = MakeMat(LocalHarlemHellRules.UsefulJunkItemId),
+            [LocalHarlemHellRules.InvitationItemId] = MakeMat(LocalHarlemHellRules.InvitationItemId)
+        };
+        var catalog = LocalHarlemHellDropCatalog.Parse(hellTable, id => mats.GetValueOrDefault(id))!;
+
+        var boss = new LocalDungeonMonster(70001u, 98, Type: 3, BlocksRoom: true);
+        var room = new LocalDungeonRoom(4, 2, 73280u, [boss], 0);
+        foreach (var (dgnId, minProof, maxProof) in new (uint, uint, uint)[] { (7328u, 18u, 24u), (7326u, 40u, 50u) })
+        {
+            var def = new LocalDungeonDefinition(dgnId, 95, 0, 4, 2, room) { BasisLevel = 98, Difficulty = 0, Rooms = [room] };
+            var state = new LocalDungeonState(Guid.NewGuid(), 1, 1, LocalDungeonPhase.Ready, 49, [dgnId])
+            {
+                Definition = def, Room = room, RunId = Guid.NewGuid(), Seed = 1234u
+            };
+            Require(catalog.RollLevelingInvitationDrop(state, 402, boss) is null, $"Assault {dgnId} must not drop invitations");
+            var drops = catalog.Roll(state, 402, boss);
+            var proof = drops.Single(d => d.Template?.TemplateId == LocalHarlemHellRules.DarkPassageProofItemId);
+            var junk = drops.Single(d => d.Template?.TemplateId == LocalHarlemHellRules.UsefulJunkItemId);
+            Require(proof.StackCount >= minProof && proof.StackCount <= maxProof,
+                $"Assault {dgnId} DarkPassageProof out of range: {proof.StackCount}");
+            Require(junk.StackCount >= 12 && junk.StackCount <= 30,
+                $"Assault {dgnId} UsefulJunk out of range: {junk.StackCount}");
+        }
+
+        // Verify IncludeClient110TayberrsAndAssault includes all 3 Tayberrs + 11 Assault dungeons
+        const string legendWdm = """
+[dungeon]
+291100320 [is clear quest] 6116
+291100322 [is clear quest] 6116
+5349 [is clear quest] 6116
+[/dungeon]
+""";
+        var worlds = new Dictionary<int, string> { [45] = legendWdm, [49] = "[dungeon]\n[/dungeon]" };
+        var dgnIndex = new Dictionary<long, string>
+        {
+            [291100320] = "t1", [291100322] = "t2", [5349] = "t3"
+        };
+        foreach (uint aid in LocalHarlemHellRules.AllAssaultDungeonIds) dgnIndex[aid] = "a";
+        var dest = new HashSet<uint>();
+        LocalMainlineDungeonCatalog.IncludeClient110TayberrsAndAssault(worlds, dgnIndex, dest);
+        Require(dest.Contains(291100320u) && dest.Contains(291100322u) && dest.Contains(5349u),
+            "Catalog must include all 3 Tayberrs dungeons");
+        foreach (uint aid in LocalHarlemHellRules.AllAssaultDungeonIds)
+            Require(dest.Contains(aid), $"Catalog must include assault dungeon {aid}");
     }
 }

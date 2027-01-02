@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Collections.Immutable;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Serve100.Game;
 using Serve100.Protocol;
@@ -54,6 +55,66 @@ public static partial class Client110DungeonModule
         }
 
         return false;
+    }
+
+    private sealed class AssaultModeSelectHandler : IFrameHandler
+    {
+        public async ValueTask<RouteResult> HandleAsync(WirePacket packet, RouteContext context, CancellationToken token)
+        {
+            uint baseDungeonId = Client110DungeonPackets.ReadAssaultModeSelect(packet.Body);
+            var account = context.Session.Snapshot.Get<LocalAccountSnapshot>();
+            if (account is not { Phase: LocalEntryPhase.TownReady, Selected: { } selected }
+                || selected.Level < 95)
+            {
+                await SendReplyAsync(context, Client110DungeonPackets.AssaultModeSelectOpcode, packet.Sequence,
+                    Client110DungeonPackets.AssaultModeSelectRejected(4), token);
+                await context.RecordResultAsync("Client110AssaultSelectRejected",
+                    JsonSerializer.Serialize(new { BaseDungeonId = baseDungeonId, Reason = "TownReady Lv95 character required" }));
+                return new("Client110AssaultSelectRejected", "TownReady Lv95 character required");
+            }
+
+            var now = DateTimeOffset.UtcNow;
+            var (_, weekday) = LocalHarlemHellRules.CurrentAssaultDayAndWeekday(now);
+            var daily = await LocalHarlemHellRules.ReadAssaultStateAsync(
+                AdvancedDungeonStore, account.Account, selected.Id, now, token);
+
+            if (baseDungeonId == LocalHarlemHellRules.AssaultNormalBaseDungeonId
+                && daily.NormalClears >= LocalHarlemHellRules.AssaultNormalDailyCap)
+            {
+                await SendReplyAsync(context, Client110DungeonPackets.AssaultModeSelectOpcode, packet.Sequence,
+                    Client110DungeonPackets.AssaultModeSelectRejected(0xEC), token);
+                await context.RecordResultAsync("Client110AssaultSelectRejected",
+                    JsonSerializer.Serialize(new { Character = selected.Id, BaseDungeonId = baseDungeonId, daily.NormalClears, Reason = "Normal daily cap reached" }));
+                return new("Client110AssaultSelectRejected", "Normal daily cap reached");
+            }
+
+            if (baseDungeonId == LocalHarlemHellRules.AssaultHiddenBaseDungeonId
+                && daily.HiddenClears >= LocalHarlemHellRules.AssaultHiddenDailyCap)
+            {
+                await SendReplyAsync(context, Client110DungeonPackets.AssaultModeSelectOpcode, packet.Sequence,
+                    Client110DungeonPackets.AssaultModeSelectRejected(0xEC), token);
+                await context.RecordResultAsync("Client110AssaultSelectRejected",
+                    JsonSerializer.Serialize(new { Character = selected.Id, BaseDungeonId = baseDungeonId, daily.HiddenClears, Reason = "Hidden daily cap reached" }));
+                return new("Client110AssaultSelectRejected", "Hidden daily cap reached");
+            }
+
+            uint rollSeed = (uint)RandomNumberGenerator.GetInt32(int.MaxValue);
+            uint? target = LocalHarlemHellRules.SelectAssaultTargetDungeon(baseDungeonId, weekday, rollSeed);
+            if (target is null)
+            {
+                await SendReplyAsync(context, Client110DungeonPackets.AssaultModeSelectOpcode, packet.Sequence,
+                    Client110DungeonPackets.AssaultModeSelectRejected(4), token);
+                await context.RecordResultAsync("Client110AssaultSelectRejected",
+                    JsonSerializer.Serialize(new { Character = selected.Id, BaseDungeonId = baseDungeonId, Reason = "Unsupported assault base dungeon" }));
+                return new("Client110AssaultSelectRejected", "Unsupported assault base dungeon");
+            }
+
+            await SendReplyAsync(context, Client110DungeonPackets.AssaultModeSelectOpcode, packet.Sequence,
+                Client110DungeonPackets.AssaultModeSelectAccepted(target.Value), token);
+            await context.RecordResultAsync("Client110AssaultSelectAccepted",
+                JsonSerializer.Serialize(new { Character = selected.Id, BaseDungeonId = baseDungeonId, TargetDungeonId = target.Value, Weekday = weekday, daily.NormalClears, daily.HiddenClears }));
+            return new("Client110AssaultSelectAccepted", $"base={baseDungeonId}->target={target.Value}");
+        }
     }
 
     private sealed class DungeonFlowHandler(ILocalQuestCatalog? quests) : IFrameHandler

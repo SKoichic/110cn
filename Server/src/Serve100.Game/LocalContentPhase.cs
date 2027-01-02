@@ -61,10 +61,14 @@ public static class LocalContentPhaseRules
     private static readonly ImmutableHashSet<ushort> Phase3EventIds =
     [
         368, 851, 518, 2208, 2701, 2660, 2699, 4163, 10014, 2520,
+        // 110 仲夏抽奖(2599)、2023/2024 节日材料兑换(2687)、赛丽亚房间110周常猫(2514)
+        2599, 2687, 2514,
         // 2023/2024 110级城镇节日 NPC、噩梦回廊(2692)与耕耘/夏日/金秋/新春活动开关
         2535, 2691, 2692, 2677, 2682, 428, 4123, 349, 389, 2696, 2693, 426, 10006, 2505, 2506, 2631
     ];
-    private static readonly ImmutableHashSet<ushort> Phase2EventIds = [4171, 181, 462, 482, 2548];
+    // 100 级起开放的活动：安徒恩Lv100(181)、希洛克(462)、奥兹玛(482)、国服周任务(2548)、2021新春花篮/收集箱/狂欢(2156/2554/2284)
+    // 命运的抉择Ⅱ(4171) 下放至 Cap95 开放作为 95 阶段可玩常驻活动
+    private static readonly ImmutableHashSet<ushort> Phase2EventIds = [181, 462, 482, 2548, 2156, 2554, 2284];
 
     public static LocalContentPhase Parse(string? value)
     {
@@ -207,6 +211,29 @@ public static class LocalContentPhaseRules
 
     public static bool IsEventAllowed(LocalContentPhase phase, ushort eventId)
         => phase >= RequiredPhaseForEvent(eventId);
+
+    public static LocalContentPhase RequiredPhaseForCashOffer(uint commodity) => commodity switch
+    {
+        // 110 级神界/2023/2024 礼包与礼袋（仲裁者盟约、2024战令通行券、2024新春含弓箭手预约、2023耕耘/夏日/金秋、每周/每月仲裁者礼袋）
+        106575u or 106576u or 106595u
+            or 106596u or 106599u or 106600u
+            or 108807u or 108808u or 108809u or 108810u or 108811u or 108812u
+            or 109001u or 109002u or 109003u or 109004u
+            or 106591u or 106592u => LocalContentPhase.Cap110Basic,
+        _ => LocalContentPhase.Cap95
+    };
+
+    public static bool IsCashOfferAllowed(LocalContentPhase phase, uint commodity, out string? reason)
+    {
+        var required = RequiredPhaseForCashOffer(commodity);
+        if (phase >= required)
+        {
+            reason = null;
+            return true;
+        }
+        reason = $"当前服务器处于【{DisplayName(phase)}】，该礼包将于【{DisplayName(required)}】开放购买。";
+        return false;
+    }
 
     public static IReadOnlyList<ushort> FilterEvents(LocalContentPhase phase, IEnumerable<ushort> eventIds)
     {
